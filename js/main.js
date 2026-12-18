@@ -237,6 +237,7 @@
   simplifyMenuPreviewModel(initialMenuPickupModel);
 
   PVO.setMenuShowcaseVehicle = function (vehicleId, selectedWeaponId) {
+    menuShowcaseCanvas.hidden = false;
     const modelId = vehicleId === 'armored'
       ? 'armored'
       : vehicleId === 'landtrek'

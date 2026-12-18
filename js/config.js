@@ -80,6 +80,8 @@ window.PVO = window.PVO || {};
       hangarKicker: 'АВТОПАРК ПВО',
       garagePrevious: 'Предыдущий автомобиль',
       garageNext: 'Следующий автомобиль',
+      vehicleRare: 'РЕДКАЯ ТЕХНИКА',
+      vehiclePlaceholder: 'МОДЕЛЬ ГОТОВИТСЯ',
       armament: 'Вооружение',
       armamentTitle: 'ВООРУЖЕНИЕ',
       armamentKicker: 'СИСТЕМЫ ПВО',
@@ -116,6 +118,7 @@ window.PVO = window.PVO || {};
       vehicleChosen: 'Выбрано',
       vehicleOwned: 'Приобретено',
       vehicleSoon: 'Скоро в продаже',
+      vipOwned: 'Покупка подтверждена сервером. Модель добавят позже.',
       quests: 'Квесты',
       questDaily: 'Ежедневные',
       questWeekly: 'Еженедельные',
@@ -155,10 +158,7 @@ window.PVO = window.PVO || {};
       supportProject: 'Поддержать проект',
       supportTitle: 'Поддержка проекта ↓',
       supportDescription: 'Проект полностью разрабатывается в одиночку. Чтобы помочь его развитию — улучшать игровые системы, добавлять воздушные цели и системы ПВО, повышать реалистичность и выпускать плановые обновления почти каждый день — вы можете пожертвовать любую комфортную сумму в банку:',
-      vipOfferName: 'Пулемёт VIP',
-      vipOfferDescription: 'Покупка активирует VIP. Модель пулемёта появится позже.',
-      vipBuy: 'Купить за 3 грн',
-      vipOwned: 'VIP активирован',
+      vipBuy: 'Купить',
       vipWaiting: 'Ожидаем оплату 3 грн...',
       vipCancel: 'Отмена',
       vipActivated: 'Оплата получена, VIP активирован!',
@@ -312,6 +312,8 @@ window.PVO = window.PVO || {};
       hangarKicker: 'АВТОПАРК ППО',
       garagePrevious: 'Попередній автомобіль',
       garageNext: 'Наступний автомобіль',
+      vehicleRare: 'РІДКІСНА ТЕХНІКА',
+      vehiclePlaceholder: 'МОДЕЛЬ ГОТУЄТЬСЯ',
       armament: 'Озброєння',
       armamentTitle: 'ОЗБРОЄННЯ',
       armamentKicker: 'СИСТЕМИ ППО',
@@ -348,6 +350,7 @@ window.PVO = window.PVO || {};
       vehicleChosen: 'Обрано',
       vehicleOwned: 'Придбано',
       vehicleSoon: 'Невдовзі у продажі',
+      vipOwned: 'Покупку підтверджено сервером. Модель додадуть пізніше.',
       quests: 'Завдання',
       questDaily: 'Щоденні',
       questWeekly: 'Щотижневі',
@@ -387,10 +390,7 @@ window.PVO = window.PVO || {};
       supportProject: 'Підтримати проєкт',
       supportTitle: 'Підтримка проєкту ↓',
       supportDescription: 'Проєкт повністю розробляється самостійно. Щоб допомогти його розвитку — покращувати ігрові системи, додавати повітряні цілі та системи ППО, підвищувати реалістичність і випускати планові оновлення майже щодня — ви можете пожертвувати будь-яку комфортну суму в банку:',
-      vipOfferName: 'Кулемет VIP',
-      vipOfferDescription: 'Покупка активує VIP. Модель кулемета з’явиться пізніше.',
-      vipBuy: 'Купити за 3 грн',
-      vipOwned: 'VIP активовано',
+      vipBuy: 'Купити',
       vipWaiting: 'Очікуємо оплату 3 грн...',
       vipCancel: 'Скасувати',
       vipActivated: 'Оплату отримано, VIP активовано!',
@@ -545,6 +545,8 @@ window.PVO = window.PVO || {};
       hangarKicker: 'AIR DEFENSE MOTOR POOL',
       garagePrevious: 'Previous vehicle',
       garageNext: 'Next vehicle',
+      vehicleRare: 'RARE VEHICLE',
+      vehiclePlaceholder: 'MODEL IN DEVELOPMENT',
       armament: 'Armament',
       armamentTitle: 'ARMAMENT',
       armamentKicker: 'AIR DEFENSE SYSTEMS',
@@ -581,6 +583,7 @@ window.PVO = window.PVO || {};
       vehicleChosen: 'Selected',
       vehicleOwned: 'Owned',
       vehicleSoon: 'Coming soon',
+      vipOwned: 'Purchase confirmed by server. Model will be added later.',
       quests: 'Quests',
       questDaily: 'Daily',
       questWeekly: 'Weekly',
@@ -620,10 +623,7 @@ window.PVO = window.PVO || {};
       supportProject: 'Support project',
       supportTitle: 'Support the project ↓',
       supportDescription: 'This project is developed entirely by one person. To help it grow—with gameplay improvements, new aerial targets and air-defense systems, greater realism, and planned updates almost every day—you can donate any amount you are comfortable with to the jar:',
-      vipOfferName: 'VIP machine gun',
-      vipOfferDescription: 'This purchase activates VIP. The machine-gun model will be added later.',
-      vipBuy: 'Buy for UAH 3',
-      vipOwned: 'VIP activated',
+      vipBuy: 'Buy',
       vipWaiting: 'Waiting for the UAH 3 payment...',
       vipCancel: 'Cancel',
       vipActivated: 'Payment received, VIP activated!',
@@ -852,6 +852,7 @@ window.PVO = window.PVO || {};
     { id: 'stabilizer', icon: 'fa-crosshairs', nameKey: 'itemStabilizerName', descKey: 'itemStabilizerDesc', price: 4500 },
     { id: 'rapidFeed', icon: 'fa-forward-fast', nameKey: 'itemRapidFeedName', descKey: 'itemRapidFeedDesc', price: 6500 }
   ];
+  PVO.VIP_PRICE_UAH = 3;
   PVO.VEHICLES = [
     {
       id: 'standard',
@@ -882,6 +883,17 @@ window.PVO = window.PVO || {};
         en: 'A detailed Landtrek pickup with a mounted machine gun and an opening tailgate.'
       },
       price: 56600, model: 'landtrek', preview: true
+    },
+    {
+      id: 'strela10',
+      name: { ru: 'Стрела-10', ua: 'Стріла-10', en: 'Strela-10' },
+      description: {
+        ru: 'Маневренный гусеничный комплекс с 4 готовыми к пуску ракетами. Идеально сбивает быстрые цели на малой высоте без лишнего шума. Компактный, надежный и отличный выбор для мобильной обороны.',
+        ua: 'Маневрений гусеничний комплекс із 4 готовими до пуску ракетами. Ідеально збиває швидкі цілі на малій висоті без зайвого шуму. Компактний, надійний і чудовий вибір для мобільної оборони.',
+        en: 'A maneuverable tracked system with 4 ready-to-launch missiles. Ideal for quietly intercepting fast, low-altitude targets. Compact, reliable, and an excellent choice for mobile defense.'
+      },
+      price: 0, priceUah: PVO.VIP_PRICE_UAH, model: null, preview: false,
+      vipProduct: true, rare: true
     }
   ];
   const ammunitionTypes = [

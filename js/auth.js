@@ -23,9 +23,8 @@ window.PVO = window.PVO || {};
   const profileFeedback = document.getElementById('profile-account-feedback');
   const profileSaveName = document.getElementById('profile-save-name');
   const profileSignOut = document.getElementById('profile-sign-out');
-  const vipPurchaseButton = document.getElementById('vip-purchase-button');
-  const vipStatus = document.getElementById('vip-status');
-  const vipPurchaseError = document.getElementById('vip-purchase-error');
+  const garageVipStatus = document.getElementById('garage-vip-status');
+  const garageVipError = document.getElementById('garage-vip-error');
   const paymentOverlay = document.getElementById('payment-overlay');
   const paymentCancel = document.getElementById('payment-cancel');
   const vipPurchaseNotice = document.getElementById('vip-purchase-notice');
@@ -57,7 +56,6 @@ window.PVO = window.PVO || {};
   const PROFILE_SYNCED_KEY_PREFIX = 'pvo_profile_synced_v1:';
   const BACKGROUND_SAVE_INTERVAL_MS = 30000;
   const URGENT_SAVE_DELAY_MS = 1000;
-  const VIP_PRICE_UAH = 3;
   const localSaveProfile = PVO.saveProfileLocally || PVO.saveProfile;
 
   PVO.saveProfile = function (priority) {
@@ -140,9 +138,8 @@ window.PVO = window.PVO || {};
 
   function updateVipUI() {
     PVO.isVip = isVip;
-    vipPurchaseButton.hidden = isVip;
-    vipPurchaseButton.disabled = isVip || !vipStatusReady;
-    vipStatus.hidden = !isVip;
+    PVO.vipStatusReady = vipStatusReady;
+    if (PVO.shop && PVO.shop.renderGarage) PVO.shop.renderGarage();
   }
 
   function stopVipListener() {
@@ -156,13 +153,14 @@ window.PVO = window.PVO || {};
     stopVipListener();
     vipStatusReady = false;
     isVip = false;
-    vipPurchaseError.hidden = true;
+    garageVipStatus.hidden = true;
+    garageVipError.hidden = true;
     updateVipUI();
 
     if (!user) return;
     if (!database) {
-      vipPurchaseError.textContent = translate('vipStatusError');
-      vipPurchaseError.hidden = false;
+      garageVipError.textContent = translate('vipStatusError');
+      garageVipError.hidden = false;
       return;
     }
 
@@ -172,7 +170,7 @@ window.PVO = window.PVO || {};
       const hadVipSnapshot = vipStatusReady;
       vipStatusReady = true;
       isVip = snapshot.val() === true;
-      vipPurchaseError.hidden = true;
+      garageVipError.hidden = true;
       updateVipUI();
       if (!isVip) return;
 
@@ -188,8 +186,8 @@ window.PVO = window.PVO || {};
       console.error('Could not listen for the Sky Keeper VIP status:', error);
       const paymentWasPending = awaitingVipPayment;
       vipStatusReady = false;
-      vipPurchaseError.textContent = translate('vipStatusError');
-      vipPurchaseError.hidden = false;
+      garageVipError.textContent = translate('vipStatusError');
+      garageVipError.hidden = false;
       updateVipUI();
       stopVipListener();
       if (paymentWasPending) {
@@ -203,7 +201,7 @@ window.PVO = window.PVO || {};
     vipUnsubscribe = () => vipRef.off('value', onValue);
   }
 
-  vipPurchaseButton.addEventListener('click', () => {
+  function purchaseVip() {
     const user = auth && auth.currentUser;
     if (!user) {
       revealAuthScreen();
@@ -215,12 +213,12 @@ window.PVO = window.PVO || {};
       return;
     }
     if (!database || !vipStatusReady) {
-      vipPurchaseError.textContent = translate('vipStatusError');
-      vipPurchaseError.hidden = false;
+      garageVipError.textContent = translate('vipStatusError');
+      garageVipError.hidden = false;
       return;
     }
 
-    const payUrl = `https://send.monobank.ua/jar/2jUS4X2M9k?a=${VIP_PRICE_UAH}&t=${encodeURIComponent(user.uid)}`;
+    const payUrl = `https://send.monobank.ua/jar/2jUS4X2M9k?a=${PVO.VIP_PRICE_UAH}&t=${encodeURIComponent(user.uid)}`;
     payWindow = window.open(payUrl, '_blank');
     if (!payWindow) {
       showVipNotice(translate('vipPopupBlocked'));
@@ -228,7 +226,8 @@ window.PVO = window.PVO || {};
     }
     awaitingVipPayment = true;
     paymentOverlay.hidden = false;
-  });
+  }
+  PVO.purchaseVip = purchaseVip;
 
   paymentCancel.addEventListener('click', () => {
     closePaymentWindow();
@@ -675,6 +674,8 @@ window.PVO = window.PVO || {};
       stopVipListener();
       vipStatusReady = false;
       isVip = false;
+      garageVipStatus.hidden = true;
+      garageVipError.hidden = true;
       updateVipUI();
       closePaymentWindow();
       closePaymentOverlay();

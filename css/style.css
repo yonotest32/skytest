@@ -559,6 +559,36 @@ body.auth-pending #loading-screen.is-hidden { opacity: 1; visibility: visible; }
   background: radial-gradient(ellipse at 50% 65%, rgba(230, 227, 218, .05), transparent 60%);
 }
 .garage-preview-host { position: absolute; inset: 0; }
+.garage-vehicle-placeholder:not([hidden]) {
+  position: absolute; z-index: 3; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  background:
+    radial-gradient(ellipse at 50% 54%, rgba(173, 47, 42, .20), transparent 42%),
+    linear-gradient(145deg, rgba(28, 19, 18, .92), rgba(15, 18, 17, .96));
+}
+.garage-placeholder-question {
+  color: #ead9d0; font-size: clamp(130px, 22vw, 260px); font-weight: 900; line-height: .8;
+  text-shadow: 0 0 28px rgba(223, 72, 59, .48), 0 12px 40px rgba(0, 0, 0, .8);
+}
+.garage-placeholder-caption {
+  color: #e98d7e; font-size: 10px; font-weight: 800; letter-spacing: .24em;
+}
+.garage-rarity-badge:not([hidden]) {
+  position: absolute; z-index: 5; top: 24px; right: 76px;
+  display: inline-flex; align-items: center; gap: 8px; padding: 9px 13px;
+  color: #ffe4a3; border: 1px solid rgba(230, 174, 85, .56);
+  background: rgba(57, 34, 20, .84); box-shadow: 0 0 22px rgba(230, 155, 61, .22);
+  font-size: 10px; font-weight: 800; letter-spacing: .12em;
+  animation: garage-rare-pulse 2.8s ease-in-out infinite;
+}
+.garage-rarity-badge i { color: #ffc966; }
+@keyframes garage-rare-pulse {
+  50% { box-shadow: 0 0 30px rgba(230, 155, 61, .42); }
+}
+#panel-garage.has-vip-vehicle .garage-display {
+  background: radial-gradient(ellipse at 50% 50%, rgba(160, 43, 36, .12), transparent 66%);
+}
+#panel-garage.has-vip-vehicle .garage-kicker { color: #e9bd73; }
 .garage-display::after {
   content: ''; position: absolute; z-index: 2; inset: 60% 0 0; pointer-events: none;
   background: linear-gradient(transparent, rgba(16, 18, 17, .45));
@@ -620,6 +650,20 @@ body.auth-pending #loading-screen.is-hidden { opacity: 1; visibility: visible; }
 }
 .garage-action { width: min(300px, 100%); min-height: 50px; font-size: 12px; letter-spacing: 0.06em; }
 .garage-action:disabled { opacity: .48; cursor: default; transform: none; }
+#panel-garage .garage-action.is-vip-purchase {
+  color: #fff3ef; background: linear-gradient(135deg, #8e211d, #c33b32);
+  border-color: rgba(238, 103, 87, .78);
+  box-shadow: 0 6px 22px rgba(151, 34, 29, .3);
+}
+#panel-garage .garage-action.is-vip-purchase:hover:not(:disabled) {
+  color: #fff; background: linear-gradient(135deg, #ae2b25, #e34b3f);
+  border-color: #ef796c; box-shadow: 0 8px 26px rgba(192, 47, 39, .42);
+}
+.garage-vip-status, .garage-vip-error {
+  max-width: 430px; margin: 12px 0 0; font-size: 12px; line-height: 1.5;
+}
+.garage-vip-status { color: #a8d7a1; }
+.garage-vip-error { color: #e79a91; }
 .garage-arrow {
   position: absolute; z-index: 4; top: 50%; transform: translateY(-50%);
   width: 44px; height: 54px; display: grid; place-items: center;
@@ -634,6 +678,9 @@ body.auth-pending #loading-screen.is-hidden { opacity: 1; visibility: visible; }
   position: absolute; z-index: 4; bottom: 20px; left: 50%; transform: translateX(-50%);
   padding: 6px 12px; color: var(--text-muted); background: rgba(20, 22, 21, .86);
   border-radius: 3px; font: 600 11px var(--font-mono); letter-spacing: 0.1em;
+}
+@media (prefers-reduced-motion: reduce) {
+  .garage-rarity-badge:not([hidden]) { animation: none; }
 }
 
 #overlay h1 {

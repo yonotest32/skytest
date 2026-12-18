@@ -23,6 +23,11 @@ window.PVO = window.PVO || {};
   const garageAction = document.getElementById('btn-garage-action');
   const garageCounter = document.getElementById('garage-counter');
   const garagePanel = document.getElementById('panel-garage');
+  const garagePlaceholder = document.getElementById('garage-vehicle-placeholder');
+  const garageRarityBadge = document.getElementById('garage-rarity-badge');
+  const garageVipStatus = document.getElementById('garage-vip-status');
+  const garageVipError = document.getElementById('garage-vip-error');
+  const garagePreviewCanvas = document.getElementById('menu-pickup-canvas');
   let garageIndex = 0;
   let stockSaveTimeout = null;
   let consumableCategory = 'ammo';
@@ -55,21 +60,42 @@ window.PVO = window.PVO || {};
     if (!vehicle) return;
 
     const language = PVO.profile.settings.language;
+    const vipProduct = vehicle.vipProduct === true;
     const owned = PVO.profile.ownedVehicles.includes(vehicle.id);
     const active = PVO.profile.selectedVehicle === vehicle.id;
     garageName.textContent = vehicleName(vehicle);
     garageDescription.textContent = vehicle.description[language] || vehicle.description.ru;
-    if (vehicle.price) PVO.setMoneyText(garagePrice, `$${vehicle.price.toLocaleString('en-US')}`);
+    if (vipProduct) garagePrice.textContent = `₴${vehicle.priceUah}`;
+    else if (vehicle.price) PVO.setMoneyText(garagePrice, `$${vehicle.price.toLocaleString('en-US')}`);
     else garagePrice.textContent = PVO.t('vehicleFree');
     garageCounter.textContent = `${garageIndex + 1} / ${PVO.VEHICLES.length}`;
-    garagePanel.classList.toggle('is-coming-soon', !vehicle.preview);
-    garageAction.disabled = !vehicle.preview || active ||
-      (!owned && PVO.profile.dollars < vehicle.price);
-    if (!vehicle.preview) garageAction.textContent = PVO.t('vehicleSoon');
-    else if (active) garageAction.textContent = PVO.t('vehicleChosen');
-    else if (owned) garageAction.textContent = PVO.t('vehicleChoose');
-    else PVO.setMoneyText(garageAction, `${PVO.t('vehicleBuy')} $${vehicle.price.toLocaleString('en-US')}`);
-    if (PVO.setMenuShowcaseVehicle) PVO.setMenuShowcaseVehicle(vehicle.id);
+    garagePanel.classList.toggle('is-coming-soon', !vehicle.preview && !vipProduct);
+    garagePanel.classList.toggle('has-vip-vehicle', vipProduct);
+    garagePlaceholder.hidden = !vipProduct;
+    garageRarityBadge.hidden = !vehicle.rare;
+    garageVipStatus.hidden = !vipProduct || !PVO.isVip;
+    garageVipStatus.textContent = PVO.t('vipOwned');
+    garageAction.classList.toggle('is-vip-purchase', vipProduct);
+    if (vipProduct) {
+      garageAction.disabled = !PVO.vipStatusReady || PVO.isVip;
+      garageAction.textContent = PVO.t(PVO.isVip ? 'vehicleOwned' : 'vipBuy');
+    } else if (!vehicle.preview) {
+      garageAction.disabled = true;
+      garageAction.textContent = PVO.t('vehicleSoon');
+    } else if (active) {
+      garageAction.disabled = true;
+      garageAction.textContent = PVO.t('vehicleChosen');
+    } else if (owned) {
+      garageAction.disabled = false;
+      garageAction.textContent = PVO.t('vehicleChoose');
+    } else {
+      garageAction.disabled = PVO.profile.dollars < vehicle.price;
+      PVO.setMoneyText(garageAction, `${PVO.t('vehicleBuy')} $${vehicle.price.toLocaleString('en-US')}`);
+    }
+    if (garagePreviewCanvas) garagePreviewCanvas.hidden = !vehicle.preview;
+    if (vehicle.preview && PVO.setMenuShowcaseVehicle) {
+      PVO.setMenuShowcaseVehicle(vehicle.id);
+    }
   }
 
   function openGarage() {
@@ -85,6 +111,14 @@ window.PVO = window.PVO || {};
 
   function chooseGarageVehicle() {
     const vehicle = PVO.VEHICLES[garageIndex];
+    if (vehicle && vehicle.vipProduct) {
+      if (PVO.purchaseVip) PVO.purchaseVip();
+      else {
+        garageVipError.textContent = PVO.t('vipStatusError');
+        garageVipError.hidden = false;
+      }
+      return;
+    }
     if (vehicle && selectVehicle(vehicle.id)) renderGarage();
   }
 

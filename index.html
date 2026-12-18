@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0">
   <title>Sky Keeper — симулятор ПВО</title>
   
-  <meta name="app-build" content="20261218-1529">
+  <meta name="app-build" content="20261218-1545">
   <meta name="application-name" content="Sky Keeper">
   <meta name="theme-color" content="#0b1710">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -56,10 +56,10 @@
       }, 5 * 60 * 1000);
     })();
   </script>
-  <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png?v=20261218-1529">
-  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=20261218-1529">
-  <link rel="manifest" href="manifest.json?v=20261218-1529">
-  <link rel="stylesheet" href="css/style.css?v=20261218-1529">
+  <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png?v=20261218-1545">
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=20261218-1545">
+  <link rel="manifest" href="manifest.json?v=20261218-1545">
+  <link rel="stylesheet" href="css/style.css?v=20261218-1545">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css" integrity="sha512-QeR2VH+lsBE5LSAe1Q5EnTBbe7XTBubt8dG93Y7gidSgdMCr8nVqKcfKAMyN96SV8KDbZVTDXChatu5G2KQGzg==" crossorigin="anonymous" referrerpolicy="no-referrer">
 </head>
 <body class="auth-pending">
@@ -358,19 +358,29 @@
     </button>
     <div class="garage-layout">
       <div class="garage-display">
-        <div id="garage-preview-host" class="garage-preview-host"></div>
+        <div id="garage-preview-host" class="garage-preview-host">
+          <div id="garage-vehicle-placeholder" class="garage-vehicle-placeholder" hidden>
+            <span class="garage-placeholder-question" aria-hidden="true">?</span>
+            <span class="garage-placeholder-caption" data-i18n="vehiclePlaceholder">МОДЕЛЬ ГОТОВИТСЯ</span>
+          </div>
+        </div>
+        <span id="garage-rarity-badge" class="garage-rarity-badge" hidden>
+          <i class="fa-solid fa-star" aria-hidden="true"></i><span data-i18n="vehicleRare">РЕДКАЯ ТЕХНИКА</span>
+        </span>
         <button id="btn-garage-prev" class="garage-arrow previous" type="button" data-i18n-aria-label="garagePrevious" aria-label="Предыдущий автомобиль">
           <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
         </button>
         <button id="btn-garage-next" class="garage-arrow next" type="button" data-i18n-aria-label="garageNext" aria-label="Следующий автомобиль">
           <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
         </button>
-        <span id="garage-counter" class="garage-counter">1 / 3</span>
+        <span id="garage-counter" class="garage-counter">1 / 4</span>
       </div>
       <aside class="garage-details">
         <span class="garage-kicker" data-i18n="hangarKicker">АВТОПАРК ПВО</span>
         <h2 id="garage-vehicle-name"></h2>
         <p id="garage-vehicle-description" class="garage-description"></p>
+        <p id="garage-vip-status" class="garage-vip-status" role="status" hidden></p>
+        <p id="garage-vip-error" class="garage-vip-error" role="alert" hidden></p>
         <div class="garage-buy-box">
           <span id="garage-vehicle-price" class="garage-price"></span>
           <button id="btn-garage-action" class="menu-btn primary garage-action" type="button"></button>
@@ -478,18 +488,6 @@
     <button id="btn-support-back" class="menu-btn secondary screen-back"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span data-i18n="back">Назад</span></button>
     <h2><i class="fa-solid fa-heart heading-icon" aria-hidden="true"></i><span data-i18n="supportTitle">Поддержка проекта ↓</span></h2>
     <p class="support-copy" data-i18n="supportDescription">Проект полностью разрабатывается в одиночку. Чтобы помочь его развитию — улучшать игровые системы, добавлять воздушные цели и системы ПВО, повышать реалистичность и выпускать плановые обновления почти каждый день — вы можете пожертвовать любую комфортную сумму в банку:</p>
-    <section class="vip-offer" aria-labelledby="vip-offer-title">
-      <div>
-        <span class="vip-offer-kicker">VIP · 3 грн</span>
-        <h3 id="vip-offer-title" data-i18n="vipOfferName">Пулемёт VIP</h3>
-        <p data-i18n="vipOfferDescription">Покупка активирует VIP. Модель пулемёта появится позже.</p>
-      </div>
-      <button id="vip-purchase-button" class="menu-btn primary" type="button" disabled>
-        <i class="fa-solid fa-cart-shopping" aria-hidden="true"></i><span data-i18n="vipBuy">Купить за 3 грн</span>
-      </button>
-      <p id="vip-status" class="vip-status" role="status" hidden><i class="fa-solid fa-circle-check" aria-hidden="true"></i><span data-i18n="vipOwned">VIP активирован</span></p>
-      <p id="vip-purchase-error" class="vip-purchase-error" role="alert" hidden></p>
-    </section>
     <section class="donor-section" aria-labelledby="donor-list-heading">
       <p id="donor-list-heading" class="donor-list-heading" data-i18n="donorListEmpty">Тут будут отображаться люди, которые сделали свой вклад</p>
       <div class="donor-podium" aria-labelledby="donor-list-heading">
@@ -559,22 +557,22 @@
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-<script src="js/firebase-config.js?v=20261218-1529"></script>
-<script src="js/config.js?v=20261218-1529"></script>
-<script src="js/armament.js?v=20261218-1529"></script>
-<script src="js/quests.js?v=20261218-1529"></script>
-<script src="js/shop.js?v=20261218-1529"></script>
-<script src="js/textures.js?v=20261218-1529"></script>
-<script src="js/audio.js?v=20261218-1529"></script>
-<script src="js/world.js?v=20261218-1529"></script>
-<script src="js/machinegun-model.js?v=20261218-1529"></script>
-<script src="js/zrk-launcher-model.js?v=20261218-1529"></script>
-<script src="js/pickup-model1.js?v=20261218-1529"></script>
-<script src="js/pickup-model2.js?v=20261218-1529"></script>
-<script src="js/pickup-model3.js?v=20261218-1529"></script>
-<script src="js/entities.js?v=20261218-1529"></script>
-<script src="js/hud.js?v=20261218-1529"></script>
-<script src="js/main.js?v=20261218-1529"></script>
-<script src="js/auth.js?v=20261218-1529"></script>
+<script src="js/firebase-config.js?v=20261218-1545"></script>
+<script src="js/config.js?v=20261218-1545"></script>
+<script src="js/armament.js?v=20261218-1545"></script>
+<script src="js/quests.js?v=20261218-1545"></script>
+<script src="js/shop.js?v=20261218-1545"></script>
+<script src="js/textures.js?v=20261218-1545"></script>
+<script src="js/audio.js?v=20261218-1545"></script>
+<script src="js/world.js?v=20261218-1545"></script>
+<script src="js/machinegun-model.js?v=20261218-1545"></script>
+<script src="js/zrk-launcher-model.js?v=20261218-1545"></script>
+<script src="js/pickup-model1.js?v=20261218-1545"></script>
+<script src="js/pickup-model2.js?v=20261218-1545"></script>
+<script src="js/pickup-model3.js?v=20261218-1545"></script>
+<script src="js/entities.js?v=20261218-1545"></script>
+<script src="js/hud.js?v=20261218-1545"></script>
+<script src="js/main.js?v=20261218-1545"></script>
+<script src="js/auth.js?v=20261218-1545"></script>
 </body>
 </html>
