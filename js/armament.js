@@ -23,7 +23,9 @@ window.PVO = window.PVO || {};
       : 'machinegun';
   };
   PVO.isZRKSelected = function () {
-    return PVO.getSelectedWeaponId() === 'zrk2m';
+    return PVO.getSelectedWeaponId() === 'zrk2m' ||
+      (PVO.profile.selectedVehicle === 'strela10' &&
+        PVO.profile.ownedVehicles.includes('strela10'));
   };
 
   PVO.armament = {
@@ -42,20 +44,24 @@ window.PVO = window.PVO || {};
         description: document.getElementById('armament-description'),
         price: document.getElementById('armament-price'),
         action: document.getElementById('btn-armament-action'),
-        counter: document.getElementById('armament-counter')
+        counter: document.getElementById('armament-counter'),
+        previous: document.getElementById('btn-armament-prev'),
+        next: document.getElementById('btn-armament-next')
       };
-      document.getElementById('btn-armament-prev').addEventListener('click', () => this.move(-1));
-      document.getElementById('btn-armament-next').addEventListener('click', () => this.move(1));
+      this.elements.previous.addEventListener('click', () => this.move(-1));
+      this.elements.next.addEventListener('click', () => this.move(1));
       this.elements.action.addEventListener('click', () => this.selectCurrent());
     },
 
     move(offset) {
+      if (PVO.profile.selectedVehicle === 'strela10') return;
       this.selectedIndex = (this.selectedIndex + offset + weapons.length) % weapons.length;
       this.render();
     },
 
     selectCurrent() {
-      if (PVO.state && PVO.state.missionStarted) return;
+      if (PVO.profile.selectedVehicle === 'strela10' ||
+          (PVO.state && PVO.state.missionStarted)) return;
       const weapon = weapons[this.selectedIndex];
       const owned = PVO.profile.ownedWeapons.includes(weapon.id);
       if (!owned && PVO.profile.dollars < weapon.price) return;
@@ -71,12 +77,34 @@ window.PVO = window.PVO || {};
     },
 
     render() {
+      const elements = this.elements;
+      if (!elements.name) return;
+      const integratedVehicle = PVO.profile.selectedVehicle === 'strela10';
+      elements.previous.hidden = integratedVehicle;
+      elements.next.hidden = integratedVehicle;
+      elements.counter.hidden = integratedVehicle;
+      if (integratedVehicle) {
+        elements.name.textContent = PVO.t('weaponStrelaBuiltInName');
+        elements.description.textContent = PVO.t('weaponStrelaBuiltInDescription');
+        elements.price.textContent = PVO.t('armamentFree');
+        elements.counter.textContent = '';
+        const icon = document.createElement('i');
+        icon.className = 'fa-solid fa-shield-halved';
+        icon.setAttribute('aria-hidden', 'true');
+        const label = document.createElement('span');
+        label.textContent = PVO.t('armamentBuiltIn');
+        elements.action.replaceChildren(icon, label);
+        elements.action.disabled = true;
+        if (PVO.setMenuShowcaseVehicle) {
+          PVO.setMenuShowcaseVehicle(PVO.profile.selectedVehicle, PVO.getSelectedWeaponId());
+        }
+        return;
+      }
+
       const weapon = weapons[this.selectedIndex] || weapons[0];
       const owned = PVO.profile.ownedWeapons.includes(weapon.id);
       const selected = PVO.getSelectedWeaponId() === weapon.id;
       const missionActive = !!(PVO.state && PVO.state.missionStarted);
-      const elements = this.elements;
-      if (!elements.name) return;
 
       elements.name.textContent = PVO.t(weapon.nameKey);
       elements.description.textContent = PVO.t(weapon.descriptionKey);

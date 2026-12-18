@@ -535,10 +535,12 @@ window.PVO = window.PVO || {};
       const zrkSelected = PVO.isZRKSelected();
       const zrkActive = zrkSelected && state.missionStarted && state.onTurret;
       const zrkLauncher = PVO.activeZRKLauncher;
+      const rocketSystem = PVO.getRocketSystem(PVO.activeVehicleId);
       const hasSpentZRKTube = zrkSelected && zrkLauncher &&
         zrkLauncher.tubes.some(tube => !tube.loaded);
       const zrkAmmoRemaining = PVO.zrkMission
-        ? PVO.zrkMission.freeRocketsRemaining + Math.max(0, PVO.profile.zrkRocketStock || 0)
+        ? PVO.zrkMission.freeRocketsRemaining +
+          Math.max(0, PVO.profile[rocketSystem.stockKey] || 0)
         : 0;
       const weaponPanel = document.getElementById('weapon-panel');
       const zrkReticle = document.getElementById('zrk-reticle');

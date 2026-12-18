@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0">
   <title>Sky Keeper — симулятор ПВО</title>
   
-  <meta name="app-build" content="20261218-1545">
+  <meta name="app-build" content="20261218-1622">
   <meta name="application-name" content="Sky Keeper">
   <meta name="theme-color" content="#0b1710">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -56,10 +56,10 @@
       }, 5 * 60 * 1000);
     })();
   </script>
-  <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png?v=20261218-1545">
-  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=20261218-1545">
-  <link rel="manifest" href="manifest.json?v=20261218-1545">
-  <link rel="stylesheet" href="css/style.css?v=20261218-1545">
+  <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png?v=20261218-1622">
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=20261218-1622">
+  <link rel="manifest" href="manifest.json?v=20261218-1622">
+  <link rel="stylesheet" href="css/style.css?v=20261218-1622">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css" integrity="sha512-QeR2VH+lsBE5LSAe1Q5EnTBbe7XTBubt8dG93Y7gidSgdMCr8nVqKcfKAMyN96SV8KDbZVTDXChatu5G2KQGzg==" crossorigin="anonymous" referrerpolicy="no-referrer">
 </head>
 <body class="auth-pending">
@@ -236,7 +236,7 @@
           <button id="btn-end-shift" class="menu-btn danger" hidden><i class="fa-solid fa-flag-checkered" aria-hidden="true"></i><span data-i18n="endShift">Завершить смену</span></button>
           <button id="btn-quests" class="menu-btn secondary"><i class="fa-solid fa-list-check" aria-hidden="true"></i><span data-i18n="quests">Квесты</span></button>
           <button id="btn-inventory" class="menu-btn secondary"><i class="fa-solid fa-shop" aria-hidden="true"></i><span data-i18n="inventory">Магазин</span></button>
-          <button id="btn-garage" class="menu-btn secondary"><i class="fa-solid fa-warehouse" aria-hidden="true"></i><span data-i18n="hangar">Ангар</span></button>
+          <button id="btn-garage" class="menu-btn secondary"><i class="fa-solid fa-warehouse" aria-hidden="true"></i><span data-i18n="hangar">Ангар</span><span class="menu-new-badge">NEW!</span></button>
           <button id="btn-armament" class="menu-btn secondary"><i class="fa-solid fa-rocket" aria-hidden="true"></i><span data-i18n="armament">Вооружение</span></button>
           <button id="btn-profile" class="menu-btn secondary"><i class="fa-solid fa-user" aria-hidden="true"></i><span data-i18n="profile">Профиль</span></button>
           <button id="btn-settings" class="menu-btn secondary"><i class="fa-solid fa-gear" aria-hidden="true"></i><span data-i18n="settings">Настройки</span></button>
@@ -244,8 +244,8 @@
         <button id="btn-support" class="menu-btn"><i class="fa-solid fa-heart" aria-hidden="true"></i><span data-i18n="supportProject">Поддержать проект</span></button>
       </div>
     </section>
-    <section class="menu-showcase" aria-label="3D-модель пикапа">
-      <canvas id="menu-pickup-canvas" aria-label="Пикап на платформе"></canvas>
+    <section class="menu-showcase" aria-label="3D-модель техники">
+      <canvas id="menu-pickup-canvas" aria-label="Техника на платформе"></canvas>
       <div class="menu-showcase-corners" aria-hidden="true"></div>
     </section>
     <div id="menu-build-version">beta 1.1</div>
@@ -365,7 +365,7 @@
           </div>
         </div>
         <span id="garage-rarity-badge" class="garage-rarity-badge" hidden>
-          <i class="fa-solid fa-star" aria-hidden="true"></i><span data-i18n="vehicleRare">РЕДКАЯ ТЕХНИКА</span>
+          <span class="garage-rarity-icon" aria-hidden="true">!</span><span data-i18n="vehicleRare">РЕДКАЯ ТЕХНИКА</span>
         </span>
         <button id="btn-garage-prev" class="garage-arrow previous" type="button" data-i18n-aria-label="garagePrevious" aria-label="Предыдущий автомобиль">
           <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
@@ -557,22 +557,23 @@
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-<script src="js/firebase-config.js?v=20261218-1545"></script>
-<script src="js/config.js?v=20261218-1545"></script>
-<script src="js/armament.js?v=20261218-1545"></script>
-<script src="js/quests.js?v=20261218-1545"></script>
-<script src="js/shop.js?v=20261218-1545"></script>
-<script src="js/textures.js?v=20261218-1545"></script>
-<script src="js/audio.js?v=20261218-1545"></script>
-<script src="js/world.js?v=20261218-1545"></script>
-<script src="js/machinegun-model.js?v=20261218-1545"></script>
-<script src="js/zrk-launcher-model.js?v=20261218-1545"></script>
-<script src="js/pickup-model1.js?v=20261218-1545"></script>
-<script src="js/pickup-model2.js?v=20261218-1545"></script>
-<script src="js/pickup-model3.js?v=20261218-1545"></script>
-<script src="js/entities.js?v=20261218-1545"></script>
-<script src="js/hud.js?v=20261218-1545"></script>
-<script src="js/main.js?v=20261218-1545"></script>
-<script src="js/auth.js?v=20261218-1545"></script>
+<script src="js/firebase-config.js?v=20261218-1622"></script>
+<script src="js/config.js?v=20261218-1622"></script>
+<script src="js/armament.js?v=20261218-1622"></script>
+<script src="js/quests.js?v=20261218-1622"></script>
+<script src="js/shop.js?v=20261218-1622"></script>
+<script src="js/textures.js?v=20261218-1622"></script>
+<script src="js/audio.js?v=20261218-1622"></script>
+<script src="js/world.js?v=20261218-1622"></script>
+<script src="js/machinegun-model.js?v=20261218-1622"></script>
+<script src="js/zrk-launcher-model.js?v=20261218-1622"></script>
+<script src="js/strela10-model.js?v=20261218-1622"></script>
+<script src="js/pickup-model1.js?v=20261218-1622"></script>
+<script src="js/pickup-model2.js?v=20261218-1622"></script>
+<script src="js/pickup-model3.js?v=20261218-1622"></script>
+<script src="js/entities.js?v=20261218-1622"></script>
+<script src="js/hud.js?v=20261218-1622"></script>
+<script src="js/main.js?v=20261218-1622"></script>
+<script src="js/auth.js?v=20261218-1622"></script>
 </body>
 </html>

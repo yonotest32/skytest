@@ -152,6 +152,39 @@ window.PVO = window.PVO || {};
       });
     }
 
+    playStrelaLaunch() {
+      if (!this.enabled || this.volume === 0 || !this.ctx || !this.master) return;
+      const now = this.ctx.currentTime;
+      const duration = 1.6;
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = this.noiseBuf;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(620, now);
+      filter.frequency.exponentialRampToValueAtTime(160, now + duration);
+      filter.Q.value = 0.7;
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.01, now);
+      gain.gain.linearRampToValueAtTime(0.45, now + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.master);
+      noise.start(now, Math.random() * 0.5, duration);
+
+      const thump = this.ctx.createOscillator();
+      const thumpGain = this.ctx.createGain();
+      thump.type = 'triangle';
+      thump.frequency.setValueAtTime(125, now);
+      thump.frequency.exponentialRampToValueAtTime(34, now + 0.25);
+      thumpGain.gain.setValueAtTime(0.45, now);
+      thumpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      thump.connect(thumpGain);
+      thumpGain.connect(this.master);
+      thump.start(now);
+      thump.stop(now + 0.29);
+    }
+
     playZRKLock() {
       if (!this.enabled || this.volume === 0 || this.zrkLockAudioFailed) return;
       if (!this.zrkLockPulseActive) {

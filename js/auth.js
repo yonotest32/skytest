@@ -85,13 +85,18 @@ window.PVO = window.PVO || {};
     const serverKeys = [
       'dollars', 'totalKills', 'owned', 'questState', 'selectedVehicle',
       'ownedVehicles', 'selectedWeapon', 'ownedWeapons', 'ammoStock',
-      'zrkRocketStock', 'selectedAmmoType'
+      'zrkRocketStock', 'strela10RocketStock', 'selectedAmmoType'
     ];
     serverKeys.forEach(key => {
       if (Object.prototype.hasOwnProperty.call(serverProfile, key) &&
           serverProfile[key] !== undefined) {
         PVO.profile[key] = serverProfile[key];
       }
+    });
+    ['zrkRocketStock', 'strela10RocketStock'].forEach(key => {
+      PVO.profile[key] = Number.isSafeInteger(PVO.profile[key]) && PVO.profile[key] > 0
+        ? PVO.profile[key]
+        : 0;
     });
     localSaveProfile();
     if (PVO.updateMoneyUI) PVO.updateMoneyUI();
@@ -171,6 +176,13 @@ window.PVO = window.PVO || {};
       vipStatusReady = true;
       isVip = snapshot.val() === true;
       garageVipError.hidden = true;
+      if (isVip && !Array.isArray(PVO.profile.ownedVehicles)) {
+        PVO.profile.ownedVehicles = ['standard'];
+      }
+      if (isVip && !PVO.profile.ownedVehicles.includes('strela10')) {
+        PVO.profile.ownedVehicles.push('strela10');
+        PVO.saveProfile('urgent');
+      }
       updateVipUI();
       if (!isVip) return;
 
@@ -417,8 +429,14 @@ window.PVO = window.PVO || {};
       );
     });
     merged.zrkRocketStock = Math.max(
+      0,
       Number.isSafeInteger(serverProfile.zrkRocketStock) ? serverProfile.zrkRocketStock : 0,
       Number.isSafeInteger(localProfile.zrkRocketStock) ? localProfile.zrkRocketStock : 0
+    );
+    merged.strela10RocketStock = Math.max(
+      0,
+      Number.isSafeInteger(serverProfile.strela10RocketStock) ? serverProfile.strela10RocketStock : 0,
+      Number.isSafeInteger(localProfile.strela10RocketStock) ? localProfile.strela10RocketStock : 0
     );
     merged.questState = mergeQuestState(
       serverProfile.questState,

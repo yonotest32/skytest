@@ -15,6 +15,7 @@ window.PVO = window.PVO || {};
     ownedWeapons: ['machinegun'],
     ammoStock: {},
     zrkRocketStock: 0,
+    strela10RocketStock: 0,
     selectedAmmoType: '12-7x108',
     settings: {
       sensitivity: 1.0,
@@ -43,6 +44,8 @@ window.PVO = window.PVO || {};
       const savedZrkRocketStock = Number.isSafeInteger(parsed.zrkRocketStock) && parsed.zrkRocketStock > 0
         ? parsed.zrkRocketStock
         : 0;
+      const savedStrela10RocketStock = Number.isSafeInteger(parsed.strela10RocketStock) &&
+        parsed.strela10RocketStock > 0 ? parsed.strela10RocketStock : 0;
       if (!['ru', 'ua', 'en'].includes(settings.language)) settings.language = defaultProfile.settings.language;
       if (!['easy', 'medium', 'hard', 'dangerous'].includes(settings.difficulty)) settings.difficulty = defaultProfile.settings.difficulty;
       return {
@@ -56,6 +59,7 @@ window.PVO = window.PVO || {};
         ownedWeapons: Array.isArray(parsed.ownedWeapons) ? parsed.ownedWeapons : ['machinegun'],
         ammoStock: savedAmmoStock,
         zrkRocketStock: savedZrkRocketStock,
+        strela10RocketStock: savedStrela10RocketStock,
         selectedAmmoType: typeof parsed.selectedAmmoType === 'string' ? parsed.selectedAmmoType : defaultProfile.selectedAmmoType,
         settings
       };
@@ -93,10 +97,13 @@ window.PVO = window.PVO || {};
       armamentBuy: 'Купить',
       armamentNeedFunds: 'Недостаточно денег',
       armamentUnavailable: 'Недоступно во время смены',
+      armamentBuiltIn: 'ВСТРОЕНО',
       weaponMachinegunName: 'Пулемёт ДШК',
       weaponMachinegunDescription: 'Надёжное штатное вооружение для точной очереди по воздушным целям.',
       weaponZrkName: 'ЗРК-2М',
       weaponZrkDescription: 'Компактная игровая ракетная установка без радара. Две ракеты запускаются по одной; цель нужно захватить в квадратном прицеле.',
+      weaponStrelaBuiltInName: 'Встроенный ЗРК Стрела-10',
+      weaponStrelaBuiltInDescription: 'Пусковая установка встроена в машину: четыре готовые ракеты 9М37М, захват цели в квадратном прицеле и перезарядка за 10 секунд при наличии запаса. Отдельное вооружение установить нельзя.',
       zrkLockPercent: 'ЗАХВАТ {progress}%',
       zrkAimAtTarget: 'НАВЕДИТЕ НА ЦЕЛЬ',
       zrkOutOfRange: 'ЦЕЛЬ СЛИШКОМ ДАЛЕКО!',
@@ -118,7 +125,7 @@ window.PVO = window.PVO || {};
       vehicleChosen: 'Выбрано',
       vehicleOwned: 'Приобретено',
       vehicleSoon: 'Скоро в продаже',
-      vipOwned: 'Покупка подтверждена сервером. Модель добавят позже.',
+      vipOwned: 'Стрела-10 разблокирована.',
       quests: 'Квесты',
       questDaily: 'Ежедневные',
       questWeekly: 'Еженедельные',
@@ -153,6 +160,8 @@ window.PVO = window.PVO || {};
       zrkRocketName: 'Ракета ЗРК-2М',
       zrkRocketQuantity: 'Количество ракет к покупке',
       zrkRocketFreeNote: '2 ракеты выдаются бесплатно на каждую смену; купленные ракеты идут дополнительно.',
+      strela10RocketName: 'Ракета 9М37М «Стрела-10»',
+      strela10RocketFreeNote: '4 ракеты уже установлены на каждую смену; купленные ракеты идут дополнительно.',
       profile: 'Профиль',
       settings: 'Настройки',
       supportProject: 'Поддержать проект',
@@ -325,10 +334,13 @@ window.PVO = window.PVO || {};
       armamentBuy: 'Купити',
       armamentNeedFunds: 'Недостатньо коштів',
       armamentUnavailable: 'Недоступно під час зміни',
+      armamentBuiltIn: 'ВБУДОВАНО',
       weaponMachinegunName: 'Кулемет ДШК',
       weaponMachinegunDescription: 'Надійне штатне озброєння для точних черг по повітряних цілях.',
       weaponZrkName: 'ЗРК-2М',
       weaponZrkDescription: 'Компактна ігрова ракетна установка без радара. Дві ракети запускаються по одній; ціль потрібно захопити у квадратному прицілі.',
+      weaponStrelaBuiltInName: 'Вбудований ЗРК Стріла-10',
+      weaponStrelaBuiltInDescription: 'Пускова установка вбудована в машину: чотири готові ракети 9М37М, захоплення цілі у квадратному прицілі та перезаряджання за 10 секунд за наявності запасу. Окреме озброєння встановити не можна.',
       zrkLockPercent: 'ЗАХОПЛЕННЯ {progress}%',
       zrkAimAtTarget: 'НАВЕДІТЬ НА ЦІЛЬ',
       zrkOutOfRange: 'ЦІЛЬ ЗАНАДТО ДАЛЕКО!',
@@ -350,7 +362,7 @@ window.PVO = window.PVO || {};
       vehicleChosen: 'Обрано',
       vehicleOwned: 'Придбано',
       vehicleSoon: 'Невдовзі у продажі',
-      vipOwned: 'Покупку підтверджено сервером. Модель додадуть пізніше.',
+      vipOwned: 'Стрілу-10 розблоковано.',
       quests: 'Завдання',
       questDaily: 'Щоденні',
       questWeekly: 'Щотижневі',
@@ -385,6 +397,8 @@ window.PVO = window.PVO || {};
       zrkRocketName: 'Ракета ЗРК-2М',
       zrkRocketQuantity: 'Кількість ракет до купівлі',
       zrkRocketFreeNote: '2 ракети надаються безкоштовно на кожну зміну; придбані ракети додаються зверху.',
+      strela10RocketName: 'Ракета 9М37М «Стріла-10»',
+      strela10RocketFreeNote: '4 ракети вже встановлені на кожну зміну; придбані ракети додаються зверху.',
       profile: 'Профіль',
       settings: 'Налаштування',
       supportProject: 'Підтримати проєкт',
@@ -558,10 +572,13 @@ window.PVO = window.PVO || {};
       armamentBuy: 'Purchase',
       armamentNeedFunds: 'Not enough funds',
       armamentUnavailable: 'Unavailable during a shift',
+      armamentBuiltIn: 'BUILT IN',
       weaponMachinegunName: 'DShK machine gun',
       weaponMachinegunDescription: 'Standard weapon for controlled bursts against airborne targets.',
       weaponZrkName: 'ZRK-2M',
       weaponZrkDescription: 'Compact arcade launcher without radar. Two rockets fire one at a time after a target locks inside the square sight.',
+      weaponStrelaBuiltInName: 'Built-in Strela-10 SAM',
+      weaponStrelaBuiltInDescription: 'The launcher is built into the vehicle: four ready 9M37M missiles, square-sight target lock, and a 10-second reload when reserve missiles are available. Separate weapons cannot be installed.',
       zrkLockPercent: 'LOCK {progress}%',
       zrkAimAtTarget: 'AIM AT TARGET',
       zrkOutOfRange: 'TARGET TOO FAR!',
@@ -583,7 +600,7 @@ window.PVO = window.PVO || {};
       vehicleChosen: 'Selected',
       vehicleOwned: 'Owned',
       vehicleSoon: 'Coming soon',
-      vipOwned: 'Purchase confirmed by server. Model will be added later.',
+      vipOwned: 'Strela-10 unlocked.',
       quests: 'Quests',
       questDaily: 'Daily',
       questWeekly: 'Weekly',
@@ -618,6 +635,8 @@ window.PVO = window.PVO || {};
       zrkRocketName: 'ZRK-2M rocket',
       zrkRocketQuantity: 'Rocket quantity to buy',
       zrkRocketFreeNote: '2 rockets are supplied free each shift; purchased rockets are extra.',
+      strela10RocketName: '9M37M Strela-10 missile',
+      strela10RocketFreeNote: 'Four missiles are loaded for each shift; purchased missiles are extra.',
       profile: 'Profile',
       settings: 'Settings',
       supportProject: 'Support project',
@@ -834,6 +853,7 @@ window.PVO = window.PVO || {};
 
   PVO.KILL_REWARDS = { standard: 250, attack: 300 };
   PVO.ZRK_FREE_MISSION_ROCKETS = 2;
+  PVO.STRELA10_FREE_MISSION_ROCKETS = 4;
   PVO.ZRK_MAX_LOCK_RANGE = 450;
   PVO.ZRK_HIT_CHANCE = 0.82;
   PVO.ZRK_WEAPON_PRICE = 5000;
@@ -841,6 +861,25 @@ window.PVO = window.PVO || {};
   PVO.ZRK_ROCKET_PRICE = Math.ceil(
     Math.max(PVO.KILL_REWARDS.standard, PVO.KILL_REWARDS.attack) * PVO.ZRK_HIT_CHANCE * 1.3 / 50
   ) * 50;
+  PVO.STRELA10_ROCKET_PRICE = PVO.ZRK_ROCKET_PRICE;
+  PVO.getRocketSystem = function (vehicleId) {
+    const strela10 = (vehicleId || PVO.profile.selectedVehicle) === 'strela10';
+    return strela10
+      ? {
+        stockKey: 'strela10RocketStock',
+        nameKey: 'strela10RocketName',
+        freeNoteKey: 'strela10RocketFreeNote',
+        price: PVO.STRELA10_ROCKET_PRICE,
+        freeMissionRockets: PVO.STRELA10_FREE_MISSION_ROCKETS
+      }
+      : {
+        stockKey: 'zrkRocketStock',
+        nameKey: 'zrkRocketName',
+        freeNoteKey: 'zrkRocketFreeNote',
+        price: PVO.ZRK_ROCKET_PRICE,
+        freeMissionRockets: PVO.ZRK_FREE_MISSION_ROCKETS
+      };
+  };
   PVO.INVENTORY_ITEMS = [
     { id: 'belt300', icon: 'fa-boxes-stacked', nameKey: 'itemBeltName', descKey: 'itemBeltDesc', price: 2500 },
     { id: 'belt400', icon: 'fa-boxes-stacked', nameKey: 'itemBelt400Name', descKey: 'itemBelt400Desc', price: 4500 },
@@ -892,7 +931,7 @@ window.PVO = window.PVO || {};
         ua: 'Маневрений гусеничний комплекс із 4 готовими до пуску ракетами. Ідеально збиває швидкі цілі на малій висоті без зайвого шуму. Компактний, надійний і чудовий вибір для мобільної оборони.',
         en: 'A maneuverable tracked system with 4 ready-to-launch missiles. Ideal for quietly intercepting fast, low-altitude targets. Compact, reliable, and an excellent choice for mobile defense.'
       },
-      price: 0, priceUah: PVO.VIP_PRICE_UAH, model: null, preview: false,
+      price: 0, priceUah: PVO.VIP_PRICE_UAH, model: 'strela10', preview: true,
       vipProduct: true, rare: true
     }
   ];
@@ -910,6 +949,8 @@ window.PVO = window.PVO || {};
     .filter(([id, count]) => PVO.AMMUNITION_BY_ID[id] && Number.isSafeInteger(count) && count > 0));
   PVO.profile.zrkRocketStock = Number.isSafeInteger(PVO.profile.zrkRocketStock) &&
     PVO.profile.zrkRocketStock > 0 ? PVO.profile.zrkRocketStock : 0;
+  PVO.profile.strela10RocketStock = Number.isSafeInteger(PVO.profile.strela10RocketStock) &&
+    PVO.profile.strela10RocketStock > 0 ? PVO.profile.strela10RocketStock : 0;
   if (!PVO.AMMUNITION_BY_ID[PVO.profile.selectedAmmoType]) {
     PVO.profile.selectedAmmoType = '12-7x108';
   }

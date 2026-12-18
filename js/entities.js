@@ -410,35 +410,46 @@ window.PVO = window.PVO || {};
       }
       let vehicle = vehicleModels.get(modelKey);
       if (!vehicle) {
-        const factory = vehicleId === 'armored'
-          ? PVO.createPickupModel2
-          : vehicleId === 'landtrek'
-            ? PVO.createPickupModel3
-            : PVO.createPickupModel1;
-        const pickupModel = factory({
-          scene,
-          baseHeight,
-          textures,
-          pickupTextures: pTex,
-          addBox,
-          addCyl
-        });
-        const weapon = weaponId === 'zrk2m'
-          ? PVO.createZRKLauncherModel({
-            pickupGroup: pickupModel.group,
-            materials: pickupModel.materials,
+        let pickupModel;
+        let weapon;
+        if (vehicleId === 'strela10') {
+          weapon = PVO.createStrela10Model({ baseHeight });
+          pickupModel = {
+            group: weapon.group,
+            materials: weapon.materials
+          };
+          scene.add(pickupModel.group);
+        } else {
+          const factory = vehicleId === 'armored'
+            ? PVO.createPickupModel2
+            : vehicleId === 'landtrek'
+              ? PVO.createPickupModel3
+              : PVO.createPickupModel1;
+          pickupModel = factory({
+            scene,
+            baseHeight,
             textures,
+            pickupTextures: pTex,
             addBox,
-            addCyl,
-            variant: 'compact'
-          })
-          : PVO.createMachineGunModel({
-            pickupGroup: pickupModel.group,
-            materials: pickupModel.materials,
-            textures,
-            addBox
+            addCyl
           });
-        pickupModel.attachMachineGun(weapon);
+          weapon = weaponId === 'zrk2m'
+            ? PVO.createZRKLauncherModel({
+              pickupGroup: pickupModel.group,
+              materials: pickupModel.materials,
+              textures,
+              addBox,
+              addCyl,
+              variant: 'compact'
+            })
+            : PVO.createMachineGunModel({
+              pickupGroup: pickupModel.group,
+              materials: pickupModel.materials,
+              textures,
+              addBox
+            });
+          pickupModel.attachMachineGun(weapon);
+        }
         vehicle = { pickupModel, weapon };
         vehicleModels.set(modelKey, vehicle);
       } else {
@@ -449,8 +460,9 @@ window.PVO = window.PVO || {};
       const weaponModel = vehicle.weapon;
       PVO.activePickupModel = vehicle.pickupModel;
       PVO.pickupGroup = pickupGroup;
+      PVO.activeVehicleId = vehicleId;
       PVO.activeWeaponId = weaponId;
-      PVO.activeZRKLauncher = weaponId === 'zrk2m' ? weaponModel : null;
+      PVO.activeZRKLauncher = vehicleId === 'strela10' || weaponId === 'zrk2m' ? weaponModel : null;
       PVO.turretBase = weaponModel.turretBase;
       PVO.turretYaw = weaponModel.turretYaw;
       PVO.turretPitch = weaponModel.turretPitch;
@@ -475,6 +487,11 @@ window.PVO = window.PVO || {};
     };
 
     PVO.createMenuPickupPreview = function (vehicleId, selectedWeaponId) {
+      if (vehicleId === 'strela10') {
+        const preview = PVO.createStrela10Model({ baseHeight: 0.05, preview: true }).group;
+        preview.scale.setScalar(0.78);
+        return preview;
+      }
       const factory = vehicleId === 'armored'
         ? PVO.createPickupModel2
         : vehicleId === 'landtrek'

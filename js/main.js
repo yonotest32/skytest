@@ -238,7 +238,9 @@
 
   PVO.setMenuShowcaseVehicle = function (vehicleId, selectedWeaponId) {
     menuShowcaseCanvas.hidden = false;
-    const modelId = vehicleId === 'armored'
+    const modelId = vehicleId === 'strela10'
+      ? 'strela10'
+      : vehicleId === 'armored'
       ? 'armored'
       : vehicleId === 'landtrek'
         ? 'landtrek'
@@ -757,9 +759,10 @@
   function startReload() {
     if (PVO.isZRKSelected()) {
       const launcher = PVO.activeZRKLauncher;
+      const rocketSystem = PVO.getRocketSystem(PVO.activeVehicleId);
       const hasSpentTube = launcher && launcher.tubes.some(tube => !tube.loaded);
       const availableRockets = zrkMission.freeRocketsRemaining +
-        Math.max(0, PVO.profile.zrkRocketStock || 0);
+        Math.max(0, PVO.profile[rocketSystem.stockKey] || 0);
       if (!state.missionStarted || !state.onTurret || !hasSpentTube ||
           availableRockets <= 0 || zrkMission.reloadRemaining > 0) return;
       zrkMission.reloadRemaining = 10;
@@ -954,11 +957,17 @@
     pickupFireTimer = 0;
     state.shotCounter = 0;
     state.shiftEarnings = 0;
-    zrkMission.freeRocketsRemaining = zrkSelected ? PVO.ZRK_FREE_MISSION_ROCKETS : 0;
+    zrkMission.freeRocketsRemaining = zrkSelected
+      ? PVO.getRocketSystem(PVO.activeVehicleId).freeMissionRockets
+      : 0;
+    const rocketSystem = PVO.getRocketSystem(PVO.activeVehicleId);
     zrkMission.totalRockets = zrkMission.freeRocketsRemaining +
-      (zrkSelected ? Math.max(0, PVO.profile.zrkRocketStock || 0) : 0);
+      (zrkSelected ? Math.max(0, PVO.profile[rocketSystem.stockKey] || 0) : 0);
     if (zrkSelected && PVO.activeZRKLauncher) {
-      PVO.activeZRKLauncher.resetAll(Math.min(2, zrkMission.totalRockets));
+      PVO.activeZRKLauncher.resetAll(Math.min(
+        PVO.activeZRKLauncher.tubes.length,
+        zrkMission.totalRockets
+      ));
     }
     zrkMission.ammoOut = false;
     zrkMission.outOfRange = false;
@@ -1484,8 +1493,9 @@
   PVO.fireZRK = function () {
     const launcher = PVO.activeZRKLauncher;
     const target = zrkMission.lockedTarget;
+    const rocketSystem = PVO.getRocketSystem(PVO.activeVehicleId);
     const availableRockets = zrkMission.freeRocketsRemaining +
-      Math.max(0, PVO.profile.zrkRocketStock || 0);
+      Math.max(0, PVO.profile[rocketSystem.stockKey] || 0);
     if (!PVO.isZRKSelected() || !state.missionStarted || !state.playing ||
         !state.onTurret || zrkMission.ammoOut || availableRockets <= 0 ||
         zrkMission.reloadRequired || zrkMission.reloadRemaining > 0 ||
@@ -1527,18 +1537,20 @@
         missile.arcadeTarget = target;
         missile.impactResolved = false;
       },
-      onFire: () => sound.playZRKLaunch()
+      onFire: () => PVO.activeVehicleId === 'strela10'
+        ? sound.playStrelaLaunch()
+        : sound.playZRKLaunch()
     });
     if (!fired) return false;
 
     if (zrkMission.freeRocketsRemaining > 0) {
       zrkMission.freeRocketsRemaining--;
     } else {
-      PVO.profile.zrkRocketStock--;
+      PVO.profile[rocketSystem.stockKey]--;
       PVO.saveProfile('background');
     }
     const remainingRockets = zrkMission.freeRocketsRemaining +
-      Math.max(0, PVO.profile.zrkRocketStock || 0);
+      Math.max(0, PVO.profile[rocketSystem.stockKey] || 0);
     zrkMission.ammoOut = remainingRockets <= 0;
     sound.stopZRKLock();
     state.shotCounter++;
@@ -1608,7 +1620,9 @@
 
     if (state.onTurret) {
       PVO.turretYaw.rotation.y = state.yaw + shakeX;
-      PVO.turretPitch.rotation.x = state.pitch + shakeY;
+      PVO.turretPitch.rotation.x = PVO.activeVehicleId === 'strela10'
+        ? -(state.pitch + shakeY)
+        : state.pitch + shakeY;
       const zrkSight = PVO.isZRKSelected() && PVO.activeZRKLauncher
         ? PVO.activeZRKLauncher.sightGroup
         : null;
@@ -1691,9 +1705,13 @@
           zrkMission.reloadRemaining = Math.max(0, zrkMission.reloadRemaining - dt);
         }
         if (wasReloadingZRK && zrkMission.reloadRemaining === 0) {
+          const rocketSystem = PVO.getRocketSystem(PVO.activeVehicleId);
           const remainingRockets = zrkMission.freeRocketsRemaining +
-            Math.max(0, PVO.profile.zrkRocketStock || 0);
-          PVO.activeZRKLauncher.resetAll(Math.min(2, remainingRockets));
+            Math.max(0, PVO.profile[rocketSystem.stockKey] || 0);
+          PVO.activeZRKLauncher.resetAll(Math.min(
+            PVO.activeZRKLauncher.tubes.length,
+            remainingRockets
+          ));
           zrkMission.reloadRequired = false;
         }
         PVO.activeZRKLauncher.updateFX(dt, { groundY: baseHeight });

@@ -575,15 +575,15 @@ body.auth-pending #loading-screen.is-hidden { opacity: 1; visibility: visible; }
 }
 .garage-rarity-badge:not([hidden]) {
   position: absolute; z-index: 5; top: 24px; right: 76px;
-  display: inline-flex; align-items: center; gap: 8px; padding: 9px 13px;
-  color: #ffe4a3; border: 1px solid rgba(230, 174, 85, .56);
-  background: rgba(57, 34, 20, .84); box-shadow: 0 0 22px rgba(230, 155, 61, .22);
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px;
+  color: #f0c2be; border: 1px solid rgba(191, 70, 63, .68);
+  background: rgba(48, 25, 25, .92);
   font-size: 10px; font-weight: 800; letter-spacing: .12em;
-  animation: garage-rare-pulse 2.8s ease-in-out infinite;
 }
-.garage-rarity-badge i { color: #ffc966; }
-@keyframes garage-rare-pulse {
-  50% { box-shadow: 0 0 30px rgba(230, 155, 61, .42); }
+.garage-rarity-icon {
+  display: inline-grid; place-items: center; width: 17px; height: 17px;
+  color: #fff; background: #a93630; border: 1px solid #d05c53;
+  font-size: 12px; font-weight: 900; line-height: 1;
 }
 #panel-garage.has-vip-vehicle .garage-display {
   background: radial-gradient(ellipse at 50% 50%, rgba(160, 43, 36, .12), transparent 66%);
@@ -679,10 +679,6 @@ body.auth-pending #loading-screen.is-hidden { opacity: 1; visibility: visible; }
   padding: 6px 12px; color: var(--text-muted); background: rgba(20, 22, 21, .86);
   border-radius: 3px; font: 600 11px var(--font-mono); letter-spacing: 0.1em;
 }
-@media (prefers-reduced-motion: reduce) {
-  .garage-rarity-badge:not([hidden]) { animation: none; }
-}
-
 #overlay h1 {
   font-size: 36px; font-weight: 800; letter-spacing: 0.05em; color: var(--text-main);
   margin-bottom: 8px; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.55);
@@ -697,13 +693,20 @@ body.auth-pending #loading-screen.is-hidden { opacity: 1; visibility: visible; }
   width: 100%; max-width: none;
 }
 .menu-btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 9px;
   padding: 13px 24px; font-size: 14px; font-weight: 700;
   font-family: inherit; letter-spacing: 0.06em; text-transform: uppercase;
   border-radius: 3px; cursor: pointer; border: none;
   transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease;
 }
 .menu-btn > i { flex: 0 0 auto; font-size: 0.95em; }
+.menu-new-badge {
+  position: absolute; top: -7px; right: 7px; z-index: 1;
+  padding: 2px 5px; border: 1px solid #ff887f; border-radius: 2px;
+  color: #fff4f1; background: #c4453d;
+  font: 800 8px/1.2 var(--font-mono); letter-spacing: 0.08em;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .35);
+}
 .menu-btn.primary {
   color: #141615; background: var(--text-main);
 }
