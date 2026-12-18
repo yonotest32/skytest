@@ -57,6 +57,7 @@ window.PVO = window.PVO || {};
   const PROFILE_SYNCED_KEY_PREFIX = 'pvo_profile_synced_v1:';
   const BACKGROUND_SAVE_INTERVAL_MS = 30000;
   const URGENT_SAVE_DELAY_MS = 1000;
+  const VIP_PRICE_UAH = 3;
   const localSaveProfile = PVO.saveProfileLocally || PVO.saveProfile;
 
   PVO.saveProfile = function (priority) {
@@ -185,11 +186,17 @@ window.PVO = window.PVO || {};
     };
     const onError = error => {
       console.error('Could not listen for the Sky Keeper VIP status:', error);
+      const paymentWasPending = awaitingVipPayment;
       vipStatusReady = false;
       vipPurchaseError.textContent = translate('vipStatusError');
       vipPurchaseError.hidden = false;
       updateVipUI();
       stopVipListener();
+      if (paymentWasPending) {
+        closePaymentWindow();
+        closePaymentOverlay();
+        showVipNotice(translate('vipStatusError'));
+      }
     };
 
     vipRef.on('value', onValue, onError);
@@ -213,7 +220,7 @@ window.PVO = window.PVO || {};
       return;
     }
 
-    const payUrl = `https://send.monobank.ua/jar/2jUS4X2M9k?a=50&t=${encodeURIComponent(user.uid)}`;
+    const payUrl = `https://send.monobank.ua/jar/2jUS4X2M9k?a=${VIP_PRICE_UAH}&t=${encodeURIComponent(user.uid)}`;
     payWindow = window.open(payUrl, '_blank');
     if (!payWindow) {
       showVipNotice(translate('vipPopupBlocked'));
