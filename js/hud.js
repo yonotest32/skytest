@@ -14,6 +14,7 @@ window.PVO = window.PVO || {};
   const touchFire = document.getElementById('touch-fire');
   const touchReload = document.getElementById('touch-reload');
   const touchInteract = document.getElementById('touch-interact');
+  const touchDrive = document.getElementById('touch-drive');
   const touchZoom = document.getElementById('touch-zoom');
   const zrkCameraPosition = new THREE.Vector3();
   let touchFirePointerId = null;
@@ -215,6 +216,8 @@ window.PVO = window.PVO || {};
     pauseGameplay() {
       if (!PVO.isTouchDevice || !PVO.state.playing) return;
       PVO.state.playing = false;
+      PVO.state.vehicleSpeed = 0;
+      PVO.state.vehicleSteering = 0;
       stopTouchFiring();
       PVO.state.firing = false;
       PVO.state.zoomed = false;
@@ -424,6 +427,7 @@ window.PVO = window.PVO || {};
       }
       if (touchReload) touchReload.addEventListener('click', () => PVO.reloadWeapon());
       if (touchInteract) touchInteract.addEventListener('click', () => PVO.toggleTurret());
+      if (touchDrive) touchDrive.addEventListener('click', () => PVO.togglePickupDrive());
       if (touchZoom) {
         touchZoom.addEventListener('click', event => {
           if (!PVO.state.playing || !PVO.state.onTurret) return;
@@ -617,18 +621,40 @@ window.PVO = window.PVO || {};
       const hint = document.getElementById('reload-hint');
       if (state.reloading) hint.textContent = PVO.t('reloadHint');
       else if (state.overheated) hint.textContent = PVO.t('overheatedHint');
+      else if (state.drivingPickup) {
+        hint.textContent = PVO.t('drivingHint', {
+          speed: Math.round(Math.abs(state.vehicleSpeed) * 3.6)
+        });
+      }
       else if (!state.onTurret) hint.textContent = PVO.t('walkingHint');
       else if (state.ammo <= 0 && state.reserveAmmo <= 0) hint.textContent = PVO.t('ammoOutOfStock');
       else if (state.ammo < 35 && state.reserveAmmo > 0) hint.textContent = PVO.t('lowAmmoHint');
       else hint.textContent = '';
 
-      if (!state.onTurret && distToTurret <= 5.2) {
+      if (!state.onTurret && !state.drivingPickup && distToTurret <= 5.2) {
         interactPrompt.style.display = 'block';
-        interactPrompt.textContent = PVO.t('interactHint');
+        interactPrompt.textContent = PVO.t(
+          PVO.canDrivePickup && PVO.canDrivePickup() ? 'vehicleEnterHint' : 'interactHint'
+        );
       } else {
         interactPrompt.style.display = 'none';
       }
-      if (touchInteract) touchInteract.hidden = !state.onTurret && distToTurret > 5.2;
+      if (touchInteract) {
+        touchInteract.hidden = !state.onTurret && !state.drivingPickup && distToTurret > 5.2;
+      }
+      if (touchDrive) {
+        const canDrivePickup = PVO.canDrivePickup && PVO.canDrivePickup();
+        touchDrive.hidden = !canDrivePickup ||
+          (!state.drivingPickup && !state.onTurret && distToTurret > 5.2);
+        const driveLabel = PVO.t(state.drivingPickup ? 'touchDriveExit' : 'touchDriveEnter');
+        if (touchDrive.getAttribute('aria-label') !== driveLabel) {
+          touchDrive.setAttribute('aria-label', driveLabel);
+        }
+        const driveIcon = touchDrive.querySelector('i');
+        if (driveIcon) {
+          driveIcon.className = `fa-solid ${state.drivingPickup ? 'fa-right-from-bracket' : 'fa-car-side'}`;
+        }
+      }
       if (touchZoom) {
         touchZoom.hidden = !state.onTurret;
         touchZoom.setAttribute('aria-pressed', state.zoomed ? 'true' : 'false');
@@ -640,8 +666,11 @@ window.PVO = window.PVO || {};
 
   function drawCompassAndRadar(state, drones) {
     const headingDeg = ((-THREE.MathUtils.radToDeg(state.yaw)) % 360 + 360) % 360;
-    const originX = state.onTurret ? 0 : state.walkPos.x;
-    const originZ = state.onTurret ? 0 : state.walkPos.z;
+    const origin = (state.onTurret || state.drivingPickup) && PVO.pickupGroup
+      ? PVO.pickupGroup.position
+      : state.walkPos;
+    const originX = origin.x;
+    const originZ = origin.z;
 
     const cw = compassCanvas.width, ch = compassCanvas.height;
     cctx.clearRect(0, 0, cw, ch);
@@ -736,7 +765,7 @@ window.PVO = window.PVO || {};
       rctx.beginPath(); rctx.arc(px, py, 3.2, 0, Math.PI * 2); rctx.fill();
     }
 
-    if (!state.onTurret && PVO.pickupGroup) {
+    if (!state.onTurret && !state.drivingPickup && PVO.pickupGroup) {
       const pickup = PVO.pickupGroup.position;
       const dx = pickup.x - originX;
       const dz = pickup.z - originZ;

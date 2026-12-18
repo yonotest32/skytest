@@ -42,6 +42,9 @@
   const state = {
     playing: false,
     onTurret: true,
+    drivingPickup: false,
+    vehicleSpeed: 0,
+    vehicleSteering: 0,
     walkPos: new THREE.Vector3(0, baseHeight + 1.75, 3.4),
     walkVelY: 0,
     grounded: true,
@@ -350,6 +353,9 @@
   }
 
   function attachCameraToTurret() {
+    if (!state.onTurret && PVO.pickupGroup) {
+      state.yaw -= PVO.pickupGroup.rotation.y;
+    }
     const zrkSight = PVO.isZRKSelected() && PVO.activeZRKLauncher
       ? PVO.activeZRKLauncher.sightGroup
       : null;
@@ -382,10 +388,12 @@
   };
 
   function detachCameraToWalk(spawnNearPickup = false) {
+    const wasOnTurret = state.onTurret;
     const worldPos = new THREE.Vector3();
     if (spawnNearPickup) {
       worldPos.copy(PVO.pickupGroup.position);
-      worldPos.z += 3.4;
+      driveExitOffset.set(0, 0, 3.4).applyAxisAngle(worldUp, PVO.pickupGroup.rotation.y);
+      worldPos.add(driveExitOffset);
       worldPos.y = PVO.getTerrainSurfaceHeight(worldPos.x, worldPos.z) + 1.75;
     } else {
       camera.getWorldPosition(worldPos);
@@ -399,6 +407,7 @@
     state.walkVelY = 0;
     state.grounded = true;
     state.onTurret = false;
+    if (wasOnTurret && PVO.pickupGroup) state.yaw += PVO.pickupGroup.rotation.y;
     syncAimTargets();
     state.firing = false;
     state.zoomed = false;
@@ -801,6 +810,9 @@
       state.dead = true;
       state.missionStarted = false;
       state.playing = false;
+      state.drivingPickup = false;
+      state.vehicleSpeed = 0;
+      state.vehicleSteering = 0;
       state.firing = false;
       state.zoomed = false;
       PVO.clearTouchMovement();
@@ -928,6 +940,9 @@
   PVO.startMission = function (difficulty, selectedAmmoId) {
     clearTimeout(ammoEmptyEndTimer);
     ammoEmptyEndTimer = null;
+    state.drivingPickup = false;
+    state.vehicleSpeed = 0;
+    state.vehicleSteering = 0;
     const selectedDifficulty = difficultyPresets[difficulty] ? difficulty : 'medium';
     const zrkSelected = PVO.isZRKSelected();
     const requestedAmmoType = PVO.AMMUNITION_BY_ID[selectedAmmoId || PVO.profile.selectedAmmoType];
@@ -1012,6 +1027,8 @@
     const shotsFired = state.shotCounter;
     state.missionStarted = false;
     state.playing = false;
+    state.drivingPickup = false;
+    state.vehicleSpeed = 0;
     PVO.clearTouchMovement();
     state.firing = false;
     state.zoomed = false;
@@ -1112,16 +1129,74 @@
   }
 
   function getDistanceToTurret() {
+    if (state.onTurret || state.drivingPickup) return 0;
     const turretWorld = new THREE.Vector3();
     PVO.turretBase.getWorldPosition(turretWorld);
     return Math.hypot(state.walkPos.x - turretWorld.x, state.walkPos.z - turretWorld.z);
   }
+
+  function exitPickupDrive() {
+    const pickup = PVO.pickupGroup;
+    state.drivingPickup = false;
+    state.vehicleSpeed = 0;
+    state.vehicleSteering = 0;
+    PVO.clearTouchMovement();
+    driveExitOffset.set(3.1, 0, 0.2).applyAxisAngle(worldUp, pickup.rotation.y);
+    state.walkPos.set(
+      pickup.position.x + driveExitOffset.x,
+      0,
+      pickup.position.z + driveExitOffset.z
+    );
+    state.walkPos.y = PVO.getTerrainSurfaceHeight(state.walkPos.x, state.walkPos.z) + 1.75;
+    state.walkVelY = 0;
+    state.grounded = true;
+    camera.position.copy(state.walkPos);
+    camera.rotation.order = 'YXZ';
+    camera.rotation.set(state.pitch, state.yaw, 0);
+  }
+
+  PVO.canDrivePickup = function () {
+    return PVO.activeVehicleId === 'standard';
+  };
+  PVO.togglePickupDrive = function () {
+    if (!PVO.canDrivePickup() || !state.playing || state.dead) return false;
+    if (state.drivingPickup) {
+      exitPickupDrive();
+      return true;
+    }
+    if (!state.onTurret && getDistanceToTurret() > 5.2) return false;
+
+    state.firing = false;
+    state.zoomed = false;
+    state.vehicleSpeed = 0;
+    state.vehicleSteering = 0;
+    PVO.clearTouchMovement();
+    state.drivingPickup = true;
+    PVO.pickupGroup.rotation.order = 'YXZ';
+    if (camera.parent) camera.parent.remove(camera);
+    scene.add(camera);
+    state.onTurret = false;
+    state.yaw = PVO.pickupGroup.rotation.y;
+    state.targetYaw = state.yaw;
+    state.pitch = 0.14;
+    state.targetPitch = state.pitch;
+    snapPickupDrivingCamera();
+    return true;
+  };
+
   PVO.toggleTurret = function () {
     if (state.onTurret) {
       state.firing = false;
       state.zoomed = false;
       detachCameraToWalk();
+    } else if (state.drivingPickup) {
+      PVO.clearTouchMovement();
+      state.drivingPickup = false;
+      state.vehicleSpeed = 0;
+      state.vehicleSteering = 0;
+      attachCameraToTurret();
     } else if (getDistanceToTurret() <= 5.2) {
+      PVO.clearTouchMovement();
       attachCameraToTurret();
     }
   };
@@ -1146,6 +1221,8 @@
       state.targetPitch = state.pitch;
       if (!state.missionStarted && !state.dead) PVO.startMission(PVO.profile.settings.difficulty);
     } else {
+      state.vehicleSpeed = 0;
+      state.vehicleSteering = 0;
       state.firing = false;
       state.zoomed = false;
       Object.keys(keys).forEach(k => { keys[k] = false; });
@@ -1333,6 +1410,10 @@
 
     if (e.code === 'KeyR' && state.onTurret) startReload();
     if (e.code === 'KeyE' || e.code === 'KeyF') PVO.toggleTurret();
+    if (e.code === 'KeyG' && !e.repeat) {
+      PVO.togglePickupDrive();
+      e.preventDefault();
+    }
 
     if (e.code === 'Space' && !state.onTurret && state.grounded) {
       state.walkVelY = 7.2;
@@ -1362,11 +1443,206 @@
   const moveForward = new THREE.Vector3();
   const moveRight = new THREE.Vector3();
   const pickupCollisionCenter = new THREE.Vector3();
+  const worldUp = new THREE.Vector3(0, 1, 0);
+  const driveExitOffset = new THREE.Vector3();
+  const driveStartPosition = new THREE.Vector3();
+  const driveNextPosition = new THREE.Vector3();
+  const driveForward = new THREE.Vector3();
+  const driveCameraOffset = new THREE.Vector3();
+  const driveCameraPosition = new THREE.Vector3();
+  const driveCameraDesired = new THREE.Vector3();
+  const driveCameraLookAt = new THREE.Vector3();
+  const driveCameraLookAtDesired = new THREE.Vector3();
+  const driveWheelLocal = new THREE.Vector3();
+  const driveWheelGrounds = new Float64Array(4);
   const zrkProjectedPosition = new THREE.Vector3();
   const zrkCameraWorldPosition = new THREE.Vector3();
   const zrkLeadOffset = new THREE.Vector3();
   const zrkLeadPoint = new THREE.Vector3();
   const zrkZeroVelocity = new THREE.Vector3();
+
+  function updatePickupDriving(dt) {
+    const pickup = PVO.pickupGroup;
+    const forwardInput = (keys.KeyW || keys.ArrowUp ? 1 : 0) -
+      (keys.KeyS || keys.ArrowDown ? 1 : 0);
+    const steeringInput = (keys.KeyA || keys.ArrowLeft ? 1 : 0) -
+      (keys.KeyD || keys.ArrowRight ? 1 : 0);
+    state.vehicleSteering = steeringInput;
+    const speed = state.vehicleSpeed;
+
+    if (forwardInput > 0) {
+      state.vehicleSpeed = speed < 0
+        ? Math.min(0, speed + 13 * dt)
+        : Math.min(17, speed + 7.5 * dt);
+    } else if (forwardInput < 0) {
+      state.vehicleSpeed = speed > 0
+        ? Math.max(0, speed - 13 * dt)
+        : Math.max(-6, speed - 5 * dt);
+    } else {
+      state.vehicleSpeed = Math.sign(speed) * Math.max(0, Math.abs(speed) - 4.5 * dt);
+    }
+
+    if (steeringInput && Math.abs(state.vehicleSpeed) > 0.1) {
+      const speedFactor = Math.min(1, Math.abs(state.vehicleSpeed) / 4);
+      const direction = state.vehicleSpeed < 0 ? -1 : 1;
+      const yawDelta = steeringInput * direction * 1.25 * speedFactor * dt;
+      pickup.rotation.y += yawDelta;
+      state.yaw += yawDelta;
+      state.targetYaw += yawDelta;
+    }
+
+    driveStartPosition.copy(pickup.position);
+    driveForward.set(-Math.sin(pickup.rotation.y), 0, -Math.cos(pickup.rotation.y));
+    driveNextPosition.copy(driveStartPosition)
+      .addScaledVector(driveForward, state.vehicleSpeed * dt);
+    if (Math.abs(driveNextPosition.x) > 720 || Math.abs(driveNextPosition.z) > 720) {
+      state.vehicleSpeed = 0;
+      return;
+    }
+    const bodyHeightOffset = pickup.position.y -
+      PVO.getTerrainSurfaceHeight(pickup.position.x, pickup.position.z);
+    driveNextPosition.y = PVO.getTerrainSurfaceHeight(driveNextPosition.x, driveNextPosition.z) +
+      bodyHeightOffset;
+
+    driveStartPosition.y += 1;
+    driveNextPosition.y += 1;
+    if (PVO.getHighriseImpactPoint(driveStartPosition, driveNextPosition, 2.4)) {
+      state.vehicleSpeed = 0;
+      return;
+    }
+    driveNextPosition.y -= 1;
+    pickup.position.copy(driveNextPosition);
+    const pickupModel = PVO.activePickupModel;
+    if (pickupModel && typeof pickupModel.updateColliders === 'function') {
+      pickupModel.updateColliders();
+    }
+    if (pickupModel && Array.isArray(pickupModel.wheelGroups)) {
+      for (let i = 0; i < pickupModel.wheelGroups.length; i++) {
+        pickupModel.wheelGroups[i].rotation.x += state.vehicleSpeed * dt / 0.43;
+      }
+    }
+  }
+
+  function updatePickupSuspension(dt) {
+    const pickup = PVO.pickupGroup;
+    const wheelGroups = PVO.activePickupModel && PVO.activePickupModel.wheelGroups;
+    if (!Array.isArray(wheelGroups) || wheelGroups.length !== driveWheelGrounds.length) return;
+
+    pickup.rotation.order = 'YXZ';
+    const yawCos = Math.cos(pickup.rotation.y);
+    const yawSin = Math.sin(pickup.rotation.y);
+    let groundTotal = 0;
+    let frontTotal = 0;
+    let rearTotal = 0;
+    let leftTotal = 0;
+    let rightTotal = 0;
+    let frontCount = 0;
+    let rearCount = 0;
+    let leftCount = 0;
+    let rightCount = 0;
+
+    for (let i = 0; i < wheelGroups.length; i++) {
+      const suspension = wheelGroups[i].userData.suspension;
+      const worldX = pickup.position.x + yawCos * suspension.localX + yawSin * suspension.localZ;
+      const worldZ = pickup.position.z - yawSin * suspension.localX + yawCos * suspension.localZ;
+      const groundY = PVO.getTerrainSurfaceHeight(worldX, worldZ);
+      driveWheelGrounds[i] = groundY;
+      groundTotal += groundY;
+      if (suspension.localZ < 0) {
+        frontTotal += groundY;
+        frontCount++;
+      } else {
+        rearTotal += groundY;
+        rearCount++;
+      }
+      if (suspension.localX < 0) {
+        leftTotal += groundY;
+        leftCount++;
+      } else {
+        rightTotal += groundY;
+        rightCount++;
+      }
+    }
+
+    const averageGround = groundTotal / wheelGroups.length;
+    const frontGround = frontTotal / frontCount;
+    const rearGround = rearTotal / rearCount;
+    const leftGround = leftTotal / leftCount;
+    const rightGround = rightTotal / rightCount;
+    const targetPitch = THREE.MathUtils.clamp(Math.atan2(frontGround - rearGround, 3.2), -0.35, 0.35);
+    const targetRoll = THREE.MathUtils.clamp(Math.atan2(rightGround - leftGround, 1.72), -0.32, 0.32);
+    const suspensionAlpha = 1 - Math.exp(-9 * dt);
+    const bodyAlpha = 1 - Math.exp(-7 * dt);
+    pickup.rotation.x += (targetPitch - pickup.rotation.x) * bodyAlpha;
+    pickup.rotation.z += (targetRoll - pickup.rotation.z) * bodyAlpha;
+
+    const verticalScale = Math.max(0.9,
+      Math.cos(pickup.rotation.x) * Math.cos(pickup.rotation.z));
+    let targetBodyHeight = averageGround;
+    for (let i = 0; i < wheelGroups.length; i++) {
+      const suspension = wheelGroups[i].userData.suspension;
+      driveWheelLocal.set(suspension.localX, suspension.restY, suspension.localZ)
+        .applyEuler(pickup.rotation);
+      targetBodyHeight = Math.max(
+        targetBodyHeight,
+        driveWheelGrounds[i] + suspension.radius - driveWheelLocal.y - 0.58 * verticalScale
+      );
+    }
+    pickup.position.y += (targetBodyHeight - pickup.position.y) * suspensionAlpha;
+
+    for (let i = 0; i < wheelGroups.length; i++) {
+      const wheel = wheelGroups[i];
+      const suspension = wheel.userData.suspension;
+      wheel.position.y = suspension.restY;
+      driveWheelLocal.set(suspension.localX, suspension.restY, suspension.localZ)
+        .applyEuler(pickup.rotation);
+      const currentCenterY = pickup.position.y + driveWheelLocal.y;
+      const targetCenterY = driveWheelGrounds[i] + suspension.radius;
+      const travel = THREE.MathUtils.clamp(
+        (targetCenterY - currentCenterY) / verticalScale,
+        -0.48,
+        0.58
+      );
+      wheel.position.y = suspension.restY + travel;
+    }
+  }
+
+  function snapPickupDrivingCamera() {
+    const pickup = PVO.pickupGroup.position;
+    driveCameraOffset.set(
+      Math.sin(state.yaw) * 7.6,
+      THREE.MathUtils.clamp(3.2 + state.pitch * 1.6, 1.2, 6),
+      Math.cos(state.yaw) * 7.6
+    );
+    driveCameraPosition.copy(pickup).add(driveCameraOffset);
+    driveCameraLookAt.set(pickup.x, pickup.y + 1.35, pickup.z);
+  }
+
+  function updatePickupDrivingCamera(shakeX, shakeY, dt) {
+    const pickup = PVO.pickupGroup.position;
+    const cameraDistance = 7.6 + Math.min(1.5, Math.abs(state.vehicleSpeed) * 0.08);
+    driveCameraOffset.set(
+      Math.sin(state.yaw) * cameraDistance,
+      THREE.MathUtils.clamp(3.2 + state.pitch * 1.6 +
+        Math.abs(state.vehicleSpeed) * 0.025 + shakeY, 1.2, 6),
+      Math.cos(state.yaw) * cameraDistance
+    );
+    driveCameraDesired.copy(pickup).add(driveCameraOffset);
+    driveForward.set(-Math.sin(PVO.pickupGroup.rotation.y), 0, -Math.cos(PVO.pickupGroup.rotation.y));
+    driveCameraLookAtDesired.set(
+      pickup.x + driveForward.x * state.vehicleSpeed * 0.18,
+      pickup.y + 1.35,
+      pickup.z + driveForward.z * state.vehicleSpeed * 0.18
+    );
+    const positionAlpha = 1 - Math.exp(-5.5 * dt);
+    const targetAlpha = 1 - Math.exp(-8 * dt);
+    driveCameraPosition.lerp(driveCameraDesired, positionAlpha);
+    driveCameraLookAt.lerp(driveCameraLookAtDesired, targetAlpha);
+    camera.position.copy(driveCameraPosition);
+    camera.rotation.order = 'YXZ';
+    camera.lookAt(driveCameraLookAt);
+    camera.rotateZ(-state.vehicleSteering * Math.min(1, Math.abs(state.vehicleSpeed) / 12) * 0.045);
+  }
 
   function segmentHitsSphere(p0, p1, center, radius, hitPoint) {
     tmpSeg.subVectors(p1, p0);
@@ -1630,6 +1906,10 @@
       if (camera.parent !== cameraMount) cameraMount.add(camera);
       camera.position.copy(zrkSight ? zrkCamLocalPos : turretCamLocalPos);
       camera.rotation.set(0, 0, 0);
+    } else if (state.drivingPickup) {
+      if (state.playing) updatePickupDriving(dt);
+      updatePickupSuspension(dt);
+      updatePickupDrivingCamera(shakeX, shakeY, dt);
     } else {
       if (state.playing) {
         const speed = (keys['ShiftLeft'] || keys['ShiftRight']) ? 10.5 : 5.6;
@@ -1809,7 +2089,8 @@
             const sway = Math.sin(d.age * 1.15 + d.phase) * 14;
             d.vel.copy(d.baseDir).multiplyScalar(d.speed).addScaledVector(perp, sway);
           } else if (d.mode === 'attack') {
-            const target = new THREE.Vector3(0, baseHeight + 2.2, 0);
+            const target = PVO.pickupGroup.position.clone();
+            target.y += 2.2;
             const desired = target.sub(d.pos).normalize().multiplyScalar(d.speed * 1.08);
             d.vel.lerp(desired, dt * 1.6);
           }

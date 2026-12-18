@@ -1444,6 +1444,7 @@ body.auth-pending #loading-screen.is-hidden { opacity: 1; visibility: visible; }
   .touch-zoom[aria-pressed="true"] { border-color: var(--accent-sand); color: var(--accent-sand); background: rgba(74, 58, 26, .72); }
   .touch-interact { left: 50%; bottom: 12px; width: 52px; height: 52px; transform: translateX(-50%); border-radius: 50%; font-size: 18px; }
   .touch-interact[hidden] { display: none !important; }
+  .touch-drive { left: calc(50% + 34px); bottom: 12px; width: 52px; height: 52px; border-radius: 50%; font-size: 17px; }
   #touch-controls .touch-control[hidden] { display: none !important; }
   .touch-pause { top: 82px; right: 10px; width: 44px; height: 44px; border-radius: 6px; font-size: 15px; }
 }

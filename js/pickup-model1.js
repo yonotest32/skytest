@@ -1282,6 +1282,7 @@ window.PVO = window.PVO || {};
       addRoundedBox(pickupGroup, 0.11, 0.024, 1.06, 0.008, bedLinerMat, rx, 0.575, -0.83, 0, 0, 0, 2);
     });
 
+    const wheelGroups = [];
     const wheelSpecs = [
       { x: -0.86, y: 0.43, z: -1.78, left: true },
       { x: 0.86, y: 0.43, z: -1.78, left: false },
@@ -1300,7 +1301,9 @@ window.PVO = window.PVO || {};
         left
       );
       wheel.position.set(x, y, z);
+      wheel.userData.suspension = { localX: x, localZ: z, restY: y, radius: 0.43 };
       pickupGroup.add(wheel);
+      wheelGroups.push(wheel);
 
       const sideSign = left ? -1 : 1;
 
@@ -1739,6 +1742,7 @@ window.PVO = window.PVO || {};
 
     const model = {
       group: pickupGroup,
+      wheelGroups,
       materials: {
         camoMat,
         darkMetalMat,

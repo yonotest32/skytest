@@ -5,6 +5,11 @@ window.PVO = window.PVO || {};
 
   let seed = 72341;
   function rand(){ seed = (Math.imul(seed,1664525)+1013904223)>>>0; return seed/4294967296; }
+
+  // Отдельный генератор для новогоднего декора, чтобы не сдвигать основную карту
+  let nySeed = 202612;
+  function randNY(){ nySeed = (Math.imul(nySeed,1664525)+1013904223)>>>0; return nySeed/4294967296; }
+
   const smooth = THREE.MathUtils.smoothstep;
   const tau = Math.PI*2;
   function road(x,z){return Math.abs(x-10*Math.sin(z*.018));}
@@ -27,6 +32,57 @@ window.PVO = window.PVO || {};
     const flatten = THREE.MathUtils.smoothstep(dist, 72, 112);
     return ridge + hill * flatten + relief(x,z,dist);
   };
+
+  // Лёгкая присыпка снегом на верхних гранях объектов (работает и для InstancedMesh)
+  function addSnowDust(mat, strength = 0.65, threshold = 0.40, patchScale = 0.65) {
+    const key = `snowDust_${strength.toFixed(2)}_${threshold.toFixed(2)}_${patchScale.toFixed(2)}`;
+    mat.customProgramCacheKey = () => key;
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uSnowStrength = { value: strength };
+      shader.uniforms.uSnowThreshold = { value: threshold };
+      shader.uniforms.uSnowPatchScale = { value: patchScale };
+
+      shader.vertexShader =
+        'varying vec3 vSnowN;\nvarying vec3 vSnowPos;\n' + shader.vertexShader;
+
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <beginnormal_vertex>',
+        `#include <beginnormal_vertex>
+         vec3 _snowObjN = objectNormal;
+         #ifdef USE_INSTANCING
+           _snowObjN = mat3(instanceMatrix) * _snowObjN;
+         #endif
+         vSnowN = normalize(mat3(modelMatrix) * _snowObjN);`
+      );
+
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+         vec4 _snowWp = vec4(transformed, 1.0);
+         #ifdef USE_INSTANCING
+           _snowWp = instanceMatrix * _snowWp;
+         #endif
+         vSnowPos = (modelMatrix * _snowWp).xyz;`
+      );
+
+      shader.fragmentShader =
+        'uniform float uSnowStrength;\nuniform float uSnowThreshold;\nuniform float uSnowPatchScale;\nvarying vec3 vSnowN;\nvarying vec3 vSnowPos;\n' +
+        shader.fragmentShader;
+
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+         vec3 _faceSnowN = normalize(gl_FrontFacing ? vSnowN : -vSnowN);
+         float _sP1 = sin(vSnowPos.x * uSnowPatchScale) * cos(vSnowPos.z * uSnowPatchScale) * 0.5 + 0.5;
+         float _sP2 = sin(vSnowPos.x * uSnowPatchScale * 2.9 + vSnowPos.z * uSnowPatchScale * 2.3) * 0.5 + 0.5;
+         float _sPatch = mix(_sP1, _sP2, 0.38);
+         float _sMask = smoothstep(uSnowThreshold, uSnowThreshold + 0.34, _faceSnowN.y + (_sPatch - 0.5) * 0.28);
+         float _sAmt = clamp(_sMask * uSnowStrength, 0.0, 0.90);
+         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.76, 0.81, 0.88), _sAmt);`
+      );
+    };
+    return mat;
+  }
 
   function makeWorldTex(w, h, drawFn, repeatX = 1, repeatY = 1) {
     const c = document.createElement('canvas');
@@ -128,19 +184,33 @@ window.PVO = window.PVO || {};
         ctx.lineWidth = 1.5;
         ctx.strokeRect(bx, by, bw, bh);
       }
+
+      // Лёгкие пятна снега на крышах
+      for (let i = 0; i < 42; i++) {
+        const sx = rand() * w;
+        const sy = rand() * h;
+        const sr = 26 + rand() * 68;
+        const sg = ctx.createRadialGradient(sx, sy, 4, sx, sy, sr);
+        sg.addColorStop(0, 'rgba(222, 232, 242, 0.72)');
+        sg.addColorStop(1, 'rgba(222, 232, 242, 0)');
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }, 1, 1);
 
     return {
-      towerA: makeTowerFacade('#8fa4b8', '#4f7ea6', '#243a4d', '#d8e2eb', 8, 12, 0.14),
-      towerB: makeTowerFacade('#b8b0a4', '#4d6b82', '#263440', '#e6e1d8', 7, 10, 0.18),
-      towerC: makeTowerFacade('#7c8e9e', '#3b6487', '#1c2e3d', '#c5d2de', 10, 14, 0.10),
+      towerA: makeTowerFacade('#8fa4b8', '#4f7ea6', '#243a4d', '#d8e2eb', 8, 12, 0.16),
+      towerB: makeTowerFacade('#b8b0a4', '#4d6b82', '#263440', '#e6e1d8', 7, 10, 0.20),
+      towerC: makeTowerFacade('#7c8e9e', '#3b6487', '#1c2e3d', '#c5d2de', 10, 14, 0.12),
       highriseRoofTex
     };
   }
 
   function createRoadTexture() {
     return makeWorldTex(256, 256, (ctx, w, h) => {
-
+      // Обочины
       ctx.fillStyle = '#756650';
       ctx.fillRect(0, 0, w, h);
       for (let i = 0; i < 650; i++) {
@@ -150,6 +220,7 @@ window.PVO = window.PVO || {};
 
       const roadLeft = Math.round(w * 0.14);
       const roadW = Math.round(w * 0.72);
+      const roadRight = roadLeft + roadW;
       ctx.fillStyle = '#363a40';
       ctx.fillRect(roadLeft, 0, roadW, h);
 
@@ -161,17 +232,41 @@ window.PVO = window.PVO || {};
 
       ctx.fillStyle = 'rgba(232, 236, 240, 0.78)';
       ctx.fillRect(roadLeft + 6, 0, 4, h);
-      ctx.fillRect(roadLeft + roadW - 10, 0, 4, h);
+      ctx.fillRect(roadRight - 10, 0, 4, h);
 
       ctx.fillStyle = 'rgba(245, 214, 118, 0.85)';
       for (let y = 12; y < h; y += 64) {
         ctx.fillRect(w * 0.5 - 2.5, y, 5, 34);
       }
+
+      // Присыпанные снегом обочины и лёгкий налёт по краям асфальта
+      for (let i = 0; i < 90; i++) {
+        const isLeft = i % 2 === 0;
+        const sx = isLeft ? rand() * (roadLeft + 26) : roadRight - 26 + rand() * (w - roadRight + 26);
+        const sy = rand() * h;
+        const rx = 12 + rand() * 24;
+        const ry = 10 + rand() * 28;
+        ctx.fillStyle = `rgba(218, 228, 240, ${0.28 + rand() * 0.42})`;
+        for (const dy of [0, sy < ry ? h : sy > h - ry ? -h : 0]) {
+          ctx.beginPath();
+          ctx.ellipse(sx, sy + dy, rx, ry, (rand() - 0.5) * 0.4, 0, Math.PI * 2);
+          ctx.fill();
+          if (sy >= ry && sy <= h - ry) break;
+        }
+      }
+      // Тонкие редкие островки инея на самом асфальте
+      for (let i = 0; i < 22; i++) {
+        const sx = roadLeft + 20 + rand() * (roadW - 40);
+        const sy = rand() * h;
+        ctx.fillStyle = 'rgba(214, 226, 240, 0.14)';
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, 8 + rand() * 20, 6 + rand() * 14, rand() * Math.PI, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }, 1, 28);
   }
 
   function createWorldTextures() {
-
     const barkDiff = makeWorldTex(256, 256, (ctx, w, h) => {
       ctx.fillStyle = '#3b2b1e';
       ctx.fillRect(0, 0, w, h);
@@ -279,10 +374,10 @@ window.PVO = window.PVO || {};
     const n=PVO.isTouchDevice?512:1024;
     return makeWorldTex(n,n,(ctx,w,h)=>{
       ctx.scale(n/1024,n/1024);
-      ctx.fillStyle='#c8c6b9';ctx.fillRect(0,0,1024,1024);
+      ctx.fillStyle='#d2d6dc';ctx.fillRect(0,0,1024,1024);
       for(let i=0;i<85000;i++){
         const x=rand()*1024,y=rand()*1024, t=rand()*tau, r=i<1600?12+rand()*35:1+rand()*9;
-        ctx.fillStyle=rand()<.48?'rgba(51,47,31,.26)':'rgba(255,255,226,.46)';
+        ctx.fillStyle=rand()<.42?'rgba(56,60,64,.20)':'rgba(244,248,255,.48)';
         for(const dx of [0,x<r?1024:x>1024-r?-1024:0]){
           for(const dy of [0,y<r?1024:y>1024-r?-1024:0]){
             ctx.beginPath();ctx.ellipse(x+dx,y+dy,r,i<1600?r*.55:.45+rand()*.8,t,0,tau);ctx.fill();
@@ -295,6 +390,7 @@ window.PVO = window.PVO || {};
 
   PVO.initWorld = function () {
     seed=72341;
+    nySeed=202612;
     const canvas = document.getElementById('game-canvas');
     const renderer = new THREE.WebGLRenderer({
       canvas,
@@ -308,10 +404,10 @@ window.PVO = window.PVO || {};
     if (THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
     if (!('outputColorSpace' in THREE.WebGLRenderer.prototype) && THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.03;
+    renderer.toneMappingExposure = 1.02;
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0xc3d7e1, 0.00195);
+    scene.fog = new THREE.FogExp2(0xcadbe6, 0.00205);
 
     const textures = PVO.buildProceduralTextures();
     const wTex = createWorldTextures();
@@ -376,26 +472,26 @@ window.PVO = window.PVO || {};
           vec3 sunD = normalize(uSunDir);
           float h = clamp(d.y, 0.0, 1.0);
 
-          vec3 zenithCol  = vec3(0.16, 0.40, 0.72);
-          vec3 midSkyCol  = vec3(0.43, 0.69, 0.90);
-          vec3 horizonCol = vec3(0.77, 0.85, 0.89);
-          vec3 groundCol  = vec3(0.28, 0.25, 0.21);
+          vec3 zenithCol  = vec3(0.18, 0.41, 0.72);
+          vec3 midSkyCol  = vec3(0.47, 0.71, 0.90);
+          vec3 horizonCol = vec3(0.80, 0.87, 0.92);
+          vec3 groundCol  = vec3(0.32, 0.34, 0.36);
 
           vec3 col = mix(horizonCol, midSkyCol, smoothstep(0.0, 0.26, h));
           col = mix(col, zenithCol, smoothstep(0.20, 0.82, h));
 
           float sunAzimuth = max(dot(normalize(vec3(d.x, 0.0, d.z)), normalize(vec3(sunD.x, 0.0, sunD.z))), 0.0);
-          col += vec3(0.23, 0.10, 0.01) * pow(sunAzimuth, 3.0) * (1.0 - smoothstep(0.0, 0.32, h));
+          col += vec3(0.20, 0.11, 0.03) * pow(sunAzimuth, 3.0) * (1.0 - smoothstep(0.0, 0.32, h));
 
           if (d.y < 0.0) {
             col = mix(horizonCol * 0.82, groundCol, smoothstep(0.0, 0.22, -d.y));
           }
 
           float sunDot = max(dot(d, sunD), 0.0);
-          float sunHalo = pow(sunDot, 6.0) * 0.32 + pow(sunDot, 36.0) * 0.48 + pow(sunDot, 220.0) * 0.65;
+          float sunHalo = pow(sunDot, 6.0) * 0.30 + pow(sunDot, 36.0) * 0.46 + pow(sunDot, 220.0) * 0.65;
           float sunDisc = smoothstep(0.99984, 0.99994, sunDot);
-          col += vec3(1.0, 0.66, 0.34) * sunHalo;
-          col += vec3(1.0, 0.96, 0.84) * sunDisc * 1.6;
+          col += vec3(1.0, 0.72, 0.42) * sunHalo;
+          col += vec3(1.0, 0.97, 0.88) * sunDisc * 1.55;
 
           if (d.y > 0.015) {
             vec2 baseUV = d.xz / (d.y + 0.20);
@@ -403,7 +499,7 @@ window.PVO = window.PVO || {};
             vec2 cirrusUV = baseUV * 0.65 + vec2(uTime * 0.004, -uTime * 0.002);
             float cirrus = fbm(cirrusUV * vec2(1.8, 0.7));
             float cirrusMask = smoothstep(0.56, 0.82, cirrus) * smoothstep(0.04, 0.22, d.y);
-            vec3 cirrusCol = mix(vec3(0.92, 0.84, 0.78), vec3(1.0, 0.78, 0.55), pow(sunDot, 2.0));
+            vec3 cirrusCol = mix(vec3(0.92, 0.88, 0.86), vec3(1.0, 0.82, 0.62), pow(sunDot, 2.0));
             col = mix(col, cirrusCol, cirrusMask * 0.34);
 
             vec2 cloudUV = baseUV * 1.18 + vec2(uTime * 0.009, uTime * 0.003);
@@ -411,8 +507,8 @@ window.PVO = window.PVO || {};
             float cLitSample = fbm(cloudUV + sunD.xz * 0.08);
             float cloudMask = smoothstep(0.50, 0.69, c) * smoothstep(0.015, 0.16, d.y);
             float edgeLight = clamp((c - cLitSample) * 2.4 + 0.5, 0.0, 1.0);
-            vec3 cloudLit = mix(vec3(1.0, 0.99, 0.96), vec3(1.0, 0.93, 0.81), pow(sunDot, 2.5));
-            vec3 cloudShadow = vec3(0.58, 0.68, 0.80);
+            vec3 cloudLit = mix(vec3(1.0, 0.99, 0.98), vec3(1.0, 0.94, 0.84), pow(sunDot, 2.5));
+            vec3 cloudShadow = vec3(0.60, 0.70, 0.82);
             vec3 cloudCol = mix(cloudShadow, cloudLit, smoothstep(0.25, 0.88, edgeLight));
             col = mix(col, cloudCol, cloudMask * 0.9);
           }
@@ -427,10 +523,11 @@ window.PVO = window.PVO || {};
     skyDome.renderOrder=100;
     scene.add(skyDome);
 
-    const hemiLight = new THREE.HemisphereLight(0xd5eaff, 0xa69a78, 1.14);
+    // Чуть более прохладное зимнее освещение с мягким отражением от снега
+    const hemiLight = new THREE.HemisphereLight(0xdcebff, 0xaab4bf, 1.16);
     scene.add(hemiLight);
 
-    const sunLight = new THREE.DirectionalLight(0xffe3bb, 2.04);
+    const sunLight = new THREE.DirectionalLight(0xffeed8, 1.98);
     sunLight.position.copy(sunDir).multiplyScalar(380);
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.width = 2048;
@@ -445,7 +542,7 @@ window.PVO = window.PVO || {};
     sunLight.shadow.bias = -0.00045;
     scene.add(sunLight);
 
-    const rimLight = new THREE.DirectionalLight(0xa2c7ef, 0.30);
+    const rimLight = new THREE.DirectionalLight(0xaad0f5, 0.34);
     rimLight.position.set(220, 90, 200);
     scene.add(rimLight);
 
@@ -497,12 +594,30 @@ window.PVO = window.PVO || {};
 
       const elev = THREE.MathUtils.clamp((y + 10) / 30, 0, 1);
       const dry=.42*elev+.28+.18*Math.sin(x*.29+Math.sin(z*.4))*Math.cos(z*.32)+.12*Math.sin(.8*x+.7*z);
-      const grassR=.072+.22*dry, grassG=.17+.18*dry, grassB=.041+.043*dry;
-      const dirtR=.39, dirtG=.274, dirtB=.158;
+      const grassR=.085+.19*dry, grassG=.155+.16*dry, grassB=.055+.048*dry;
+      const dirtR=.36, dirtG=.268, dirtB=.172;
+      const baseR = THREE.MathUtils.lerp(grassR, dirtR, dirtMix);
+      const baseG = THREE.MathUtils.lerp(grassG, dirtG, dirtMix);
+      const baseB = THREE.MathUtils.lerp(grassB, dirtB, dirtMix);
+
+      // Пятнистая присыпка снегом (трава и грунт местами проглядывают)
+      const driftA = Math.sin(x * 0.095 + Math.cos(z * 0.07) * 1.4) * Math.cos(z * 0.085 - Math.sin(x * 0.06));
+      const driftB = Math.sin(x * 0.27 + z * 0.21) * Math.cos(z * 0.24 - x * 0.18) * 0.5 + 0.5;
+      const driftC = Math.sin(x * 0.72 - z * 0.58) * 0.5 + 0.5;
+      const snowPatch = THREE.MathUtils.clamp(
+        driftA * 0.52 + 0.52 + (driftB - 0.5) * 0.48 + (driftC - 0.5) * 0.18 + elev * 0.12,
+        0, 1
+      );
+      let snowFactor = THREE.MathUtils.smoothstep(snowPatch, 0.26, 0.74) * 0.88;
+      // На самой площадке и дороге снег чуть утоптан/расчищен
+      const padClear = 1.0 - THREE.MathUtils.smoothstep(dist, 4.5, 11.5);
+      const roadClear = z > 3 ? (1.0 - THREE.MathUtils.smoothstep(roadDist, 2.0, 4.8)) * (1.0 - THREE.MathUtils.smoothstep(dist, 220, 320)) : 0;
+      snowFactor *= (1.0 - Math.max(padClear * 0.46, roadClear * 0.72));
+
       tmpCol.setRGB(
-        THREE.MathUtils.lerp(grassR, dirtR, dirtMix),
-        THREE.MathUtils.lerp(grassG, dirtG, dirtMix),
-        THREE.MathUtils.lerp(grassB, dirtB, dirtMix)
+        THREE.MathUtils.lerp(baseR, 0.65, snowFactor),
+        THREE.MathUtils.lerp(baseG, 0.70, snowFactor),
+        THREE.MathUtils.lerp(baseB, 0.78, snowFactor)
       );
       tColors[i * 3] = tmpCol.r;
       tColors[i * 3 + 1] = tmpCol.g;
@@ -515,7 +630,7 @@ window.PVO = window.PVO || {};
     const terrainMat = new THREE.MeshStandardMaterial({
       map:turf, bumpMap:turf, bumpScale:.045,
       vertexColors: true,
-      roughness: 0.92,
+      roughness: 0.90,
       metalness: 0.02
     });
     const terrain = new THREE.Mesh(terrainGeo, terrainMat);
@@ -568,6 +683,8 @@ window.PVO = window.PVO || {};
     createGrassAndBushes(scene, wTex);
     createRocks(scene, wTex);
     createForest(scene, wTex);
+    createNewYearDecor(scene, wTex);
+    createSnowfall(scene, renderer);
   };
 
   function createRoadStrip(scene, wTex) {
@@ -729,16 +846,17 @@ window.PVO = window.PVO || {};
       { x: -160, z: -315, w: 26, h: 78, d: 24, tex: wTex.towerC, rot: 0.12 }
     ];
 
-    const roofMat = new THREE.MeshStandardMaterial({
+    const roofMat = addSnowDust(new THREE.MeshStandardMaterial({
       map: wTex.highriseRoofTex,
-      roughness: 0.82,
-      metalness: 0.15
-    });
-    const baseMat = new THREE.MeshStandardMaterial({
+      roughness: 0.84,
+      metalness: 0.12
+    }), 0.72, 0.42, 0.14);
+
+    const baseMat = addSnowDust(new THREE.MeshStandardMaterial({
       color: 0x4b5058,
       roughness: 0.9,
       metalness: 0.1
-    });
+    }), 0.56, 0.46, 0.18);
 
     towers.forEach((t) => {
       const groundY = PVO.getTerrainHeight(t.x, t.z);
@@ -781,13 +899,13 @@ window.PVO = window.PVO || {};
   }
 
   function createFiringPosition(scene, wTex, textures) {
-    const bagMat = new THREE.MeshStandardMaterial({
+    const bagMat = addSnowDust(new THREE.MeshStandardMaterial({
       map: wTex.burlapDiff,
       bumpMap: wTex.burlapDiff,
       bumpScale: 0.02,
       roughness: 0.94,
       metalness: 0.02
-    });
+    }), 0.72, 0.42, 0.9);
 
     const bagGeo = new THREE.BoxGeometry(0.72, 0.24, 0.38);
     const bags = [];
@@ -823,11 +941,12 @@ window.PVO = window.PVO || {};
     bagInst.instanceMatrix.needsUpdate = true;
     scene.add(bagInst);
 
-    const crateMat = new THREE.MeshStandardMaterial({
+    const crateMat = addSnowDust(new THREE.MeshStandardMaterial({
       map: textures.crateDiff,
       roughness: 0.85,
       metalness: 0.08
-    });
+    }), 0.65, 0.45, 1.1);
+
     const cratePositions = [
       { x: 6.4, z: -2.2, w: 0.95, h: 0.48, d: 0.55, ry: 0.32 },
       { x: 6.5, z: -2.15, w: 0.88, h: 0.44, d: 0.50, ry: 0.18, yOff: 0.46 },
@@ -843,7 +962,9 @@ window.PVO = window.PVO || {};
       scene.add(m);
     });
 
-    const drumMat = new THREE.MeshStandardMaterial({ color: 0x35452e, roughness: 0.55, metalness: 0.45 });
+    const drumMat = addSnowDust(new THREE.MeshStandardMaterial({
+      color: 0x35452e, roughness: 0.55, metalness: 0.45
+    }), 0.58, 0.45, 1.2);
     const drumGeo = new THREE.CylinderGeometry(0.29, 0.29, 0.88, 16);
     [[5.9, -3.1], [6.55, -3.25]].forEach(([dx, dz]) => {
       const drum = new THREE.Mesh(drumGeo, drumMat);
@@ -872,7 +993,6 @@ window.PVO = window.PVO || {};
   }
 
   function createGrassAndBushes(scene, wTex) {
-
     const basePlane = new THREE.PlaneGeometry(1.18, 0.88, 1, 2);
     basePlane.translate(0, 0.44, 0);
     const planes = [0, Math.PI / 3, (2 * Math.PI) / 3].map((ang) => {
@@ -909,7 +1029,10 @@ window.PVO = window.PVO || {};
       for(let i=0;i<70;i++){
         const x=72+rand()*368, h=125+rand()*345, bend=(rand()-.5)*132, w=3+rand()*6;
         const grad=ctx.createLinearGradient(0,512,0,512-h);
-        grad.addColorStop(0,'#162009');grad.addColorStop(.62,'#688237');grad.addColorStop(1,i%7?'#cddd70':'#ffe599');
+        // Более прохладная примороженная зимняя трава с инеем на кончиках
+        grad.addColorStop(0,'#1b2318');
+        grad.addColorStop(.62,'#5d6e48');
+        grad.addColorStop(1,i%4===0?'#d6e2ec':i%7?'#bcc9b0':'#d9cdb2');
         ctx.fillStyle=grad;ctx.beginPath();ctx.moveTo(x-w,512);
         ctx.quadraticCurveTo(x-w,512-h*.72,x+bend,512-h);
         ctx.quadraticCurveTo(x+w,512-h*.66,x+w,512);ctx.fill();
@@ -949,7 +1072,7 @@ window.PVO = window.PVO || {};
       dummy.scale.set(s, s * (0.53 + rand() * 0.47), s);
       dummy.updateMatrix();
       grassMesh.setMatrixAt(placed, dummy.matrix);
-      col.setRGB(.61+rand()*.36,.78+rand()*.22,.55+rand()*.34);
+      col.setRGB(.66+rand()*.30,.75+rand()*.22,.70+rand()*.26);
       grassMesh.setColorAt(placed, col);
       placed++;
     }
@@ -960,12 +1083,13 @@ window.PVO = window.PVO || {};
     scene.add(grassMesh);
 
     const bushGeo = new THREE.DodecahedronGeometry(1.15, 1);
-    const bushMat = new THREE.MeshStandardMaterial({
+    const bushMat = addSnowDust(new THREE.MeshStandardMaterial({
       map: wTex.foliageDiff,
       bumpMap: wTex.foliageBump,
       bumpScale: 0.08,
       roughness: 0.90
-    });
+    }), 0.68, 0.34, 0.55);
+
     const bushCount = 165;
     const bushMesh = new THREE.InstancedMesh(bushGeo, bushMat, bushCount);
     bushMesh.castShadow = true;
@@ -985,7 +1109,7 @@ window.PVO = window.PVO || {};
       dummy.scale.set(sx, sy, sx * (0.8 + rand() * 0.4));
       dummy.updateMatrix();
       bushMesh.setMatrixAt(bPlaced, dummy.matrix);
-      col.setHSL(0.24 + (rand() - 0.5) * 0.06, 0.21, 0.57 + rand() * 0.24);
+      col.setHSL(0.24 + (rand() - 0.5) * 0.06, 0.18, 0.58 + rand() * 0.22);
       bushMesh.setColorAt(bPlaced, col);
       bPlaced++;
     }
@@ -994,7 +1118,6 @@ window.PVO = window.PVO || {};
     if (bushMesh.instanceColor) bushMesh.instanceColor.needsUpdate = true;
     scene.add(bushMesh);
   }
-
 
   function batch(scene,geo,mat,items,shadow=true){
     if(!items.length)return;
@@ -1017,11 +1140,14 @@ window.PVO = window.PVO || {};
   }
   function createRocks(scene,wTex){
     const groups=[[],[],[]];
-    const mat=new THREE.MeshStandardMaterial({map:wTex.rockDiff,bumpMap:wTex.rockDiff,bumpScale:.18,roughness:.96});
+    const mat=addSnowDust(new THREE.MeshStandardMaterial({
+      map:wTex.rockDiff, bumpMap:wTex.rockDiff, bumpScale:.18, roughness:.96
+    }), 0.70, 0.38, 0.48);
+
     function stone(x,z,r){
       if(Math.hypot(x,z)<6 || (z>3 && road(x,z)<4.8))return;
       if(!isClearOfHighrises(x,z,3))return;
-      const c=new THREE.Color().setHSL(.07+rand()*.17,.04+rand()*.16,.49+rand()*.46);
+      const c=new THREE.Color().setHSL(.07+rand()*.17,.04+rand()*.14,.50+rand()*.42);
       groups[r<.26?0:r<1?1:2].push([x,PVO.getTerrainHeight(x,z)-r*.12,z,r*(1+rand()*.72),r*(.5+rand()*.62),r*(.65+rand()*.6),rand()*tau,c,(rand()-.5)*.53]);
     }
     for(let i=0;i<195;i++){
@@ -1036,11 +1162,11 @@ window.PVO = window.PVO || {};
     groups.forEach((items,i)=>batch(scene,roughen(new THREE.IcosahedronGeometry(1,i),.17),mat,items,i!==0));
   }
 
-  function spruce(detail){
+  function spruce(detail, rng = rand){
     const pos=[],uv=[],colors=[],idx=[];
     const layers=detail?10:6, n=detail?32:16;
     for(let l=0;l<layers;l++){
-      const f=l/layers,r=(3.05-2.59*f)*(1+rand()*.12),y=2.25+f*10.9,base=pos.length/3;
+      const f=l/layers,r=(3.05-2.59*f)*(1+rng()*.12),y=2.25+f*10.9,base=pos.length/3;
       const turn=l*2.399;
       for(let j=0;j<3;j++)for(let k=0;k<=n;k++){
         const a=(k%n)*tau/n+turn, tip=k%2===0;
@@ -1049,7 +1175,7 @@ window.PVO = window.PVO || {};
         pos.push(Math.cos(a)*length,height,Math.sin(a)*length);
         uv.push(k/n*2,1-j*.5);
         const light=(j===0?.38:j===1?.77:1.03)*(.81+.29*f)*(tip?1:.82);
-        colors.push(light*.75,light,light*.87);
+        colors.push(light*.76,light,light*.90);
         if(k<n && j<2){const t=base+j*(n+1)+k;idx.push(t,t+1,t+n+1,t+1,t+n+2,t+n+1);}
       }
     }
@@ -1057,10 +1183,20 @@ window.PVO = window.PVO || {};
     for(const [name,data,size] of [['position',pos,3],['uv',uv,2],['color',colors,3]])g.setAttribute(name,new THREE.Float32BufferAttribute(data,size));
     g.computeVertexNormals();return g;
   }
+
   function createForest(scene,wTex){
-    const bark=new THREE.MeshStandardMaterial({map:wTex.barkDiff,bumpMap:wTex.barkBump,bumpScale:.09,roughness:1});
-    const leaves=new THREE.MeshLambertMaterial({map:wTex.foliageDiff});
-    const needles=new THREE.MeshLambertMaterial({map:wTex.foliageDiff,side:THREE.DoubleSide,vertexColors:true});
+    const bark=addSnowDust(new THREE.MeshStandardMaterial({
+      map:wTex.barkDiff, bumpMap:wTex.barkBump, bumpScale:.09, roughness:1
+    }), 0.26, 0.58, 0.6);
+
+    const leaves=addSnowDust(new THREE.MeshLambertMaterial({
+      map:wTex.foliageDiff
+    }), 0.62, 0.36, 0.45);
+
+    const needles=addSnowDust(new THREE.MeshLambertMaterial({
+      map:wTex.foliageDiff, side:THREE.DoubleSide, vertexColors:true
+    }), 0.68, 0.28, 0.42);
+
     const trunks=[],arms=[],crowns=[[],[]],firs=[[],[]];
     const small=PVO.isTouchDevice||PVO.profile.settings.quality==='low';
     const occupied=new Set();
@@ -1076,10 +1212,10 @@ window.PVO = window.PVO || {};
       const wood=new THREE.Color().setRGB(.95,.83,.73);
       trunks.push([x,y,z,s,pine?1.85*s:s,s,rot,wood]);
       if(pine){
-        const tint=new THREE.Color().setRGB(.48+rand()*.32,.58+rand()*.33,.64+rand()*.47);
+        const tint=new THREE.Color().setRGB(.55+rand()*.30,.64+rand()*.30,.72+rand()*.36);
         firs[near].push([x,y,z,s,s*(.88+rand()*.28),s,rot,tint]);
       }else{
-        const c=new THREE.Color().setRGB(.7+rand()*.45,.73+rand()*.35,.38+rand()*.39);
+        const c=new THREE.Color().setRGB(.70+rand()*.38,.73+rand()*.32,.50+rand()*.36);
         crowns[near].push([x,y+8*s,z,s*3.36,s*3.15,s*3.12,rot,c]);
         for(let k=0;k<(near?6:3);k++){
           const b=rot+k*2.4,d=(1.53+rand()*1.28)*s,h=5.55+rand()*1.95;
@@ -1095,5 +1231,391 @@ window.PVO = window.PVO || {};
       batch(scene,spruce(j),needles,firs[j],!!j);
       batch(scene,roughen(new THREE.IcosahedronGeometry(1,j?2:0),.18),leaves,crowns[j],!!j);
     }
+  }
+
+  // ------------------------------------------------------------------
+  // НОВОГОДНИЙ ДЕКОР: подарки в редких местах, одна ёлка, гирлянда
+  // ------------------------------------------------------------------
+  function createStarGeometry(outerR, innerR, depth) {
+    const shape = new THREE.Shape();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? outerR : innerR;
+      const a = (i / 10) * tau + Math.PI / 2;
+      const x = Math.cos(a) * r;
+      const y = Math.sin(a) * r;
+      if (i === 0) shape.moveTo(x, y);
+      else shape.lineTo(x, y);
+    }
+    shape.closePath();
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth,
+      bevelEnabled: true,
+      bevelThickness: depth * 0.35,
+      bevelSize: depth * 0.25,
+      bevelSegments: 1
+    });
+    geo.center();
+    return geo;
+  }
+
+  function createNewYearDecor(scene, wTex) {
+    const unitBox = new THREE.BoxGeometry(1, 1, 1);
+    const snowCapGeo = new THREE.SphereGeometry(0.5, 8, 6);
+    const bowLoopGeo = new THREE.TorusGeometry(0.11, 0.032, 6, 12);
+    const snowCapMat = new THREE.MeshStandardMaterial({
+      color: 0xdce4ee,
+      roughness: 0.9,
+      metalness: 0.02
+    });
+
+    const giftPalettes = [
+      { wrap: 0xb8272c, ribbon: 0xe6be4c }, // красный + золото
+      { wrap: 0x1e6b43, ribbon: 0xd93838 }, // изумрудный + красный
+      { wrap: 0x25518c, ribbon: 0xe2e8f0 }, // синий + серебро
+      { wrap: 0xc9962b, ribbon: 0xb32626 }, // золотой + красный
+      { wrap: 0x6e2e5e, ribbon: 0xecd078 }, // сливовый + золото
+      { wrap: 0xd5dce6, ribbon: 0xba282c }  // белый + красный
+    ];
+    const wrapMats = giftPalettes.map(p => new THREE.MeshStandardMaterial({
+      color: p.wrap, roughness: 0.48, metalness: 0.08
+    }));
+    const ribbonMats = giftPalettes.map(p => new THREE.MeshStandardMaterial({
+      color: p.ribbon, roughness: 0.32, metalness: 0.55
+    }));
+
+    function createGiftBox(x, z, w, h, d, ry, paletteIdx) {
+      const idx = paletteIdx % giftPalettes.length;
+      const g = new THREE.Group();
+      const groundY = PVO.getTerrainHeight(x, z);
+      g.position.set(x, groundY + h * 0.5 - 0.015, z);
+      g.rotation.y = ry;
+
+      const wrapMat = wrapMats[idx];
+      const ribMat = ribbonMats[idx];
+
+      // Основная коробка
+      const body = new THREE.Mesh(unitBox, wrapMat);
+      body.scale.set(w, h, d);
+      body.castShadow = true;
+      body.receiveShadow = true;
+      g.add(body);
+
+      // Выступающая крышка
+      const lidH = Math.max(0.06, h * 0.22);
+      const lid = new THREE.Mesh(unitBox, wrapMat);
+      lid.position.y = h * 0.5 - lidH * 0.32;
+      lid.scale.set(w * 1.07, lidH, d * 1.07);
+      lid.castShadow = true;
+      lid.receiveShadow = true;
+      g.add(lid);
+
+      // Перекрёстная лента
+      const rw = Math.min(w, d) * 0.19;
+      const ribX = new THREE.Mesh(unitBox, ribMat);
+      ribX.scale.set(w * 1.09, h + lidH * 0.42, rw);
+      ribX.position.y = lidH * 0.10;
+      g.add(ribX);
+
+      const ribZ = new THREE.Mesh(unitBox, ribMat);
+      ribZ.scale.set(rw, h + lidH * 0.42, d * 1.09);
+      ribZ.position.y = lidH * 0.10;
+      g.add(ribZ);
+
+      // Бант сверху
+      const bowY = h * 0.5 + lidH * 0.28;
+      const bowScale = Math.min(w, d) * 1.15;
+      [-1, 1].forEach(s => {
+        const loop = new THREE.Mesh(bowLoopGeo, ribMat);
+        loop.position.set(s * bowScale * 0.09, bowY + bowScale * 0.055, 0);
+        loop.rotation.set(0.18, s * 0.35, s * -0.42);
+        loop.scale.setScalar(bowScale);
+        g.add(loop);
+      });
+      const knot = new THREE.Mesh(unitBox, ribMat);
+      knot.scale.set(rw * 1.05, rw * 0.65, rw * 1.05);
+      knot.position.y = bowY + rw * 0.18;
+      g.add(knot);
+
+      // Чуть присыпано снегом на краю крышки
+      const cap = new THREE.Mesh(snowCapGeo, snowCapMat);
+      cap.scale.set(w * 0.58, 0.065, d * 0.52);
+      cap.position.set((randNY() - 0.5) * w * 0.28, h * 0.5 + lidH * 0.18, (randNY() - 0.5) * d * 0.28);
+      g.add(cap);
+
+      scene.add(g);
+    }
+
+    // Мерцающие лампочки гирлянд (один InstancedMesh на всю карту)
+    const bulbPoints = [];
+    const bulbPalette = [
+      new THREE.Color(0xffd27a),
+      new THREE.Color(0xff5252),
+      new THREE.Color(0x52e59f),
+      new THREE.Color(0x63c5ff)
+    ];
+
+    // 1. Одна скромная наряженная новогодняя ёлка сбоку от позиции
+    const treeX = -9.6, treeZ = -4.2;
+    const treeScale = 0.50;
+    const treeGroundY = PVO.getTerrainHeight(treeX, treeZ);
+    const treeGrp = new THREE.Group();
+    treeGrp.position.set(treeX, treeGroundY - 0.22, treeZ);
+    scene.add(treeGrp);
+
+    const nyBarkMat = addSnowDust(new THREE.MeshStandardMaterial({
+      map: wTex.barkDiff, bumpMap: wTex.barkBump, bumpScale: 0.08, roughness: 0.96
+    }), 0.24, 0.58, 0.6);
+    const nyNeedlesMat = addSnowDust(new THREE.MeshLambertMaterial({
+      map: wTex.foliageDiff, side: THREE.DoubleSide, vertexColors: true
+    }), 0.68, 0.28, 0.42);
+
+    const nyTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.25, 3.6, 8), nyBarkMat);
+    nyTrunk.position.y = 1.8;
+    nyTrunk.castShadow = true;
+    treeGrp.add(nyTrunk);
+
+    const nyCrown = new THREE.Mesh(spruce(true, randNY), nyNeedlesMat);
+    nyCrown.scale.setScalar(treeScale);
+    nyCrown.castShadow = true;
+    nyCrown.receiveShadow = true;
+    treeGrp.add(nyCrown);
+
+    // Ёлочные шары
+    const baubleGeo = new THREE.SphereGeometry(0.088, 10, 8);
+    const baubleMats = [0xd62e2e, 0xebbf3b, 0x2f8be6, 0xe8eef5, 0x9b45b8].map(c =>
+      new THREE.MeshStandardMaterial({ color: c, roughness: 0.20, metalness: 0.72 })
+    );
+    for (let i = 0; i < 28; i++) {
+      const f = 0.05 + (i / 28) * 0.78;
+      const ang = i * 2.399 + 0.4;
+      const r = (3.05 - 2.59 * f) * treeScale * 0.94;
+      const y = (2.25 + f * 10.9) * treeScale + 0.08;
+      const b = new THREE.Mesh(baubleGeo, baubleMats[i % baubleMats.length]);
+      b.position.set(Math.cos(ang) * r, y, Math.sin(ang) * r);
+      b.scale.setScalar(0.85 + randNY() * 0.35);
+      treeGrp.add(b);
+    }
+
+    // Спиральная гирлянда вокруг ёлки
+    const spiralPts = [];
+    for (let i = 0; i <= 42; i++) {
+      const t = i / 42;
+      const f = 0.06 + t * 0.78;
+      const ang = t * tau * 4.5;
+      const r = (3.05 - 2.59 * f) * treeScale * 0.97;
+      const y = (2.25 + f * 10.9) * treeScale + 0.14;
+      const p = new THREE.Vector3(Math.cos(ang) * r, y, Math.sin(ang) * r);
+      spiralPts.push(p);
+      bulbPoints.push({
+        pos: p.clone().add(treeGrp.position),
+        col: bulbPalette[i % bulbPalette.length],
+        phase: i * 0.9 + randNY() * 2.0
+      });
+    }
+    const wireMat = new THREE.MeshBasicMaterial({ color: 0x1c201e });
+    const treeWire = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(spiralPts), 64, 0.014, 5, false),
+      wireMat
+    );
+    treeGrp.add(treeWire);
+
+    // Золотая звезда на верхушке
+    const starMat = new THREE.MeshBasicMaterial({ color: 0xffd666 });
+    const starMesh = new THREE.Mesh(createStarGeometry(0.32, 0.14, 0.08), starMat);
+    starMesh.position.set(0, 14.32 * treeScale + 0.10, 0);
+    treeGrp.add(starMesh);
+
+    // Лёгкий тёплый отблеск под ёлкой
+    const treeLight = new THREE.PointLight(0xffcf82, 1.35, 16, 1.8);
+    treeLight.position.set(treeX, treeGroundY + 2.4, treeZ);
+    scene.add(treeLight);
+
+    // 2. Тонкие гирлянды по верхнему внутреннему краю дуг из мешков с песком
+    const bagArcs = [
+      { start: -Math.PI * 0.72, end: -Math.PI * 0.28, r: 8.19 },
+      { start:  Math.PI * 0.28, end:  Math.PI * 0.72, r: 8.39 }
+    ];
+    bagArcs.forEach((arc, aIdx) => {
+      const pts = [];
+      const steps = 20;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const ang = THREE.MathUtils.lerp(arc.start, arc.end, t);
+        const x = Math.cos(ang) * arc.r;
+        const z = Math.sin(ang) * arc.r;
+        const swag = 0.44 + Math.abs(Math.sin(t * Math.PI * 4)) * 0.16;
+        const y = PVO.getTerrainHeight(x, z) + swag;
+        const v = new THREE.Vector3(x, y, z);
+        pts.push(v);
+        if (i % 1 === 0) {
+          bulbPoints.push({
+            pos: v,
+            col: bulbPalette[(i + aIdx) % bulbPalette.length],
+            phase: i * 0.75 + aIdx * 2.1
+          });
+        }
+      }
+      const wire = new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.012, 4, false),
+        wireMat
+      );
+      scene.add(wire);
+    });
+
+    // Сборка всех лампочек гирлянд в 1 draw call
+    if (bulbPoints.length) {
+      const bulbGeo = new THREE.SphereGeometry(0.052, 8, 6);
+      const phases = new Float32Array(bulbPoints.length);
+      const colors = new Float32Array(bulbPoints.length * 3);
+      const bulbMat = new THREE.ShaderMaterial({
+        uniforms: { uTime: PVO.windUniform },
+        vertexShader: `
+          attribute float aPhase;
+          attribute vec3 aColor;
+          varying vec3 vColor;
+          varying float vTwinkle;
+          uniform float uTime;
+          void main() {
+            vColor = aColor;
+            vTwinkle = 0.68 + 0.32 * sin(uTime * 3.0 + aPhase);
+            vec4 mvPos = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+            gl_Position = projectionMatrix * mvPos;
+          }
+        `,
+        fragmentShader: `
+          varying vec3 vColor;
+          varying float vTwinkle;
+          void main() {
+            gl_FragColor = vec4(vColor * (0.95 + 0.40 * vTwinkle), 1.0);
+          }
+        `
+      });
+      const bulbs = new THREE.InstancedMesh(bulbGeo, bulbMat, bulbPoints.length);
+      const dummy = new THREE.Object3D();
+      bulbPoints.forEach((bp, i) => {
+        dummy.position.copy(bp.pos);
+        dummy.scale.setScalar(1.0);
+        dummy.rotation.set(0, 0, 0);
+        dummy.updateMatrix();
+        bulbs.setMatrixAt(i, dummy.matrix);
+        phases[i] = bp.phase;
+        colors[i * 3] = bp.col.r;
+        colors[i * 3 + 1] = bp.col.g;
+        colors[i * 3 + 2] = bp.col.b;
+      });
+      bulbGeo.setAttribute('aPhase', new THREE.InstancedBufferAttribute(phases, 1));
+      bulbGeo.setAttribute('aColor', new THREE.InstancedBufferAttribute(colors, 3));
+      bulbs.instanceMatrix.needsUpdate = true;
+      scene.add(bulbs);
+    }
+
+    // 3. Подарки под ёлкой (4 шт.)
+    const treeGifts = [
+      { ox:  0.85, oz:  0.65, w: 0.56, h: 0.40, d: 0.52, ry:  0.42, p: 0 },
+      { ox: -0.78, oz:  0.88, w: 0.46, h: 0.36, d: 0.44, ry: -0.58, p: 2 },
+      { ox:  0.22, oz:  1.16, w: 0.38, h: 0.28, d: 0.36, ry:  0.15, p: 3 },
+      { ox: -1.05, oz: -0.45, w: 0.50, h: 0.34, d: 0.48, ry:  1.12, p: 1 }
+    ];
+    treeGifts.forEach(tg => createGiftBox(treeX + tg.ox, treeZ + tg.oz, tg.w, tg.h, tg.d, tg.ry, tg.p));
+
+    // 4. Несколько подарков рядом с ящиками на позиции (3 шт.)
+    createGiftBox(5.42, -1.78, 0.52, 0.36, 0.46,  0.35, 0);
+    createGiftBox(6.02, -0.92, 0.40, 0.30, 0.38, -0.48, 3);
+    createGiftBox(4.98, -2.42, 0.36, 0.26, 0.34,  0.82, 2);
+
+    // 5. Редкие подарки, разбросанные по карте (10 шт.)
+    let placedRare = 0;
+    for (let attempt = 0; attempt < 90 && placedRare < 10; attempt++) {
+      const a = randNY() * tau;
+      const r = 22 + Math.pow(randNY(), 0.85) * 98;
+      const x = Math.cos(a) * r;
+      const z = Math.sin(a) * r;
+      if (z > 4 && road(x, z) < 5.0) continue;
+      if (!isClearOfHighrises(x, z, 5)) continue;
+      const s = 0.48 + randNY() * 0.42;
+      createGiftBox(
+        x, z,
+        s * (0.9 + randNY() * 0.35),
+        s * (0.65 + randNY() * 0.35),
+        s * (0.9 + randNY() * 0.35),
+        randNY() * tau,
+        placedRare % giftPalettes.length
+      );
+      placedRare++;
+    }
+  }
+
+  // Лёгкий фоновый снегопад вокруг позиции (двигается от PVO.windUniform)
+  function createSnowfall(scene, renderer) {
+    const small = PVO.isTouchDevice || PVO.profile.settings.quality === 'low';
+    const count = small ? 280 : 620;
+
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 64;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 28);
+    g.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+    g.addColorStop(0.45, 'rgba(236, 244, 255, 0.72)');
+    g.addColorStop(1.0, 'rgba(220, 232, 250, 0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+    const flakeTex = new THREE.CanvasTexture(c);
+
+    const pos = new Float32Array(count * 3);
+    const meta = new Float32Array(count * 3); // speed, size, phase
+    for (let i = 0; i < count; i++) {
+      pos[i * 3]     = (randNY() - 0.5) * 130;
+      pos[i * 3 + 1] = randNY() * 44;
+      pos[i * 3 + 2] = (randNY() - 0.5) * 130;
+      meta[i * 3]     = 1.15 + randNY() * 1.45;
+      meta[i * 3 + 1] = 2.0 + randNY() * 2.4;
+      meta[i * 3 + 2] = randNY() * tau;
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('aMeta', new THREE.BufferAttribute(meta, 3));
+
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: PVO.windUniform,
+        uMap: { value: flakeTex },
+        uPixelRatio: { value: renderer.getPixelRatio() }
+      },
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `
+        attribute vec3 aMeta;
+        uniform float uTime;
+        uniform float uPixelRatio;
+        varying float vAlpha;
+        void main() {
+          vec3 p = position;
+          float t = uTime;
+          p.y = mod(p.y - t * aMeta.x, 44.0);
+          p.x += sin(t * 0.55 + aMeta.z) * 1.4 + mod(t * 0.65, 130.0) - 65.0;
+          p.x = mod(p.x + 65.0, 130.0) - 65.0;
+          p.z += cos(t * 0.42 + aMeta.z * 1.3) * 1.2;
+          vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
+          float dist = max(-mvPos.z, 1.0);
+          gl_PointSize = clamp(aMeta.y * uPixelRatio * (260.0 / dist), 1.2, 8.5);
+          vAlpha = smoothstep(0.0, 3.0, p.y) * smoothstep(44.0, 38.0, p.y) * (0.48 + 0.30 * smoothstep(65.0, 8.0, dist));
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D uMap;
+        varying float vAlpha;
+        void main() {
+          vec4 tex = texture2D(uMap, gl_PointCoord);
+          if (tex.a < 0.05) discard;
+          gl_FragColor = vec4(tex.rgb, tex.a * vAlpha);
+        }
+      `
+    });
+
+    const snow = new THREE.Points(geo, mat);
+    snow.frustumCulled = false;
+    scene.add(snow);
   }
 })(window.PVO);
